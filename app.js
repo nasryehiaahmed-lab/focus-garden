@@ -520,8 +520,62 @@
     return Math.max(0, a.endsAt - Date.now());
   }
 
+  /* ----- immersive session ----- */
+
+  function inFocusSession() {
+    return !!(state.active && state.active.phase === 'focus');
+  }
+
+  function sessionNode(id) { return document.getElementById(id); }
+
+  function syncSessionView() {
+    var view = sessionNode('sessionView');
+    if (!view) return;
+    var on = inFocusSession();
+    view.hidden = !on;
+    document.documentElement.classList.toggle('is-session', on);
+    if (!on) return;
+    var a = state.active;
+    var t = taskById(a.taskId);
+    sessionNode('sessionTask').textContent = t ? t.name : 'من غير مهمة';
+    sessionNode('sessionPhase').textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
+    sessionNode('sessionToggle').textContent = a.pausedAt ? 'استكمال' : 'إيقاف مؤقت';
+    sessionNode('sessionDigits').textContent = fmtClockMs(remainingMs());
+  }
+
+  /* must be called straight from the tap handler, before anything async,
+     otherwise the browser no longer counts it as a user gesture */
+  function enterImmersive() {
+    try {
+      var root = document.documentElement;
+      if (root.requestFullscreen) {
+        var p = root.requestFullscreen({ navigationUI: 'hide' });
+        if (p && p.catch) p.catch(function () { /* refused: run in the page */ });
+      }
+    } catch (e) { /* unsupported: run in the page */ }
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        var q = screen.orientation.lock('landscape');
+        if (q && q.catch) q.catch(function () { /* refused: stay portrait */ });
+      }
+    } catch (e) { /* unsupported: stay portrait */ }
+  }
+
+  function exitImmersive() {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        var p = document.exitFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) { /* nothing to exit */ }
+    try {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+    } catch (e) { /* nothing locked */ }
+  }
+
   function startFocus() {
     if (state.active) return;
+    enterImmersive();
     var now = Date.now();
     var mins = state.settings.sessionMin;
     state.active = {
@@ -594,6 +648,7 @@
     state.active = null;
     save();
     stopTick();
+    exitImmersive();
     renderAll();
     if (a.phase === 'focus') toast('الشتلة ضاعت، بس الجنينة مستنياك');
     else toast('قفلت الراحة');
@@ -617,6 +672,7 @@
       });
       state.active = null;
       save();
+      exitImmersive();
       renderAll();
       chime();
       toast('زرعت ' + speciesOf(sid).name + ' جديدة في الجنينة');
@@ -715,6 +771,7 @@
     renderSettings();
     updateSub();
     applyTheme();
+    syncSessionView();
   }
 
   /* ----- focus ----- */
@@ -749,6 +806,11 @@
 
     if (a.phase === 'break') phase.textContent = a.pausedAt ? 'الراحة واقفة' : 'وقت الراحة';
     else phase.textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
+
+    if (a.phase === 'focus' && !sessionNode('sessionView').hidden) {
+      sessionNode('sessionDigits').textContent = fmtClockMs(rem);
+      sessionNode('sessionPhase').textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
+    }
 
     document.title = fmtClockMs(rem) + ' · جنينة التركيز';
   }
@@ -1369,9 +1431,24 @@
     });
   }
 
+  function bindSessionView() {
+    var toggle = sessionNode('sessionToggle');
+    var end = sessionNode('sessionEnd');
+    if (toggle) toggle.addEventListener('click', function () {
+      if (state.active && state.active.pausedAt) resumeActive();
+      else pauseActive();
+    });
+    if (end) end.addEventListener('click', confirmAbandon);
+    document.addEventListener('fullscreenchange', function () {
+      /* he swiped out of fullscreen mid session: the timer keeps running and the view stays usable */
+      syncSessionView();
+    });
+  }
+
   function init() {
     applyTheme();
     bindChrome();
+    bindSessionView();
 
     /* pick up a session that ran out while the app was closed */
     var a = state.active;
