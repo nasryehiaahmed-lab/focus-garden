@@ -1,66 +1,60 @@
-/* جنينة التركيز — offline shell */
-var CACHE = 'focus-garden-v1';
-var ASSETS = [
-    './',
-    './index.html',
-    './styles.css',
-    './app.js',
-    './manifest.json',
-    '',
-    './icon.svg'
+/* جنينة التركيز — service worker */
+const CACHE = 'focus-garden-v2-cache';
+const SHELL = [
+  './',
+  'index.html',
+  'styles.css',
+  'app.js',
+  'manifest.json',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-self.addEventListener('install', function (event) {
-    event.waitUntil(
-        caches.open(CACHE).then(function (cache) {
-            return cache.addAll(ASSETS);
-        }).then(function () {
-            return self.skipWaiting();
-        })
-    );
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+  );
 });
 
-self.addEventListener('activate', function (event) {
-    event.waitUntil(
-        caches.keys().then(function (keys) {
-            return Promise.all(keys.filter(function (key) {
-                return key !== CACHE;
-            }).map(function (key) {
-                return caches.delete(key);
-            }));
-        }).then(function () {
-            return self.clients.claim();
-        })
-    );
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
-self.addEventListener('fetch', function (event) {
-    var request = event.request;
-    if (request.method !== 'GET') return;
-    var url = new URL(request.url);
-    if (url.origin !== self.location.origin) return;
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-    if (request.mode === 'navigate') {
-        event.respondWith(
-            fetch(request).then(function (response) {
-                var copy = response.clone();
-                caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); });
-                return response;
-            }).catch(function () {
-                return caches.match('./index.html', { ignoreSearch: true });
-            })
-        );
-        return;
-    }
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
+  if (req.mode === 'navigate') {
     event.respondWith(
-        caches.match(request, { ignoreSearch: true }).then(function (hit) {
-            if (hit) return hit;
-            return fetch(request).then(function (response) {
-                var copy = response.clone();
-                caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
-                return response;
-            });
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put('index.html', copy)).catch(() => {});
+          return res;
         })
+        .catch(() => caches.match('index.html').then((hit) => hit || caches.match('./')))
     );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      });
+    })
+  );
 });
