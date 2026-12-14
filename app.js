@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  var KEY = 'focus-garden-v2';
+  var KEY = 'focus-garden';
+  var LEGACY_KEYS = ['focus-garden-v2'];
   var DAY_MS = 86400000;
 
   /* ---------------------------------------------------------------- utils */
@@ -18,6 +19,17 @@
     });
   }
   function num(n) { return String(n); }
+
+  function countLabel(n, one, two, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return num(n) + ' ' + few;
+    return num(n) + ' ' + many;
+  }
+
+  function sessionsLabel(n) { return countLabel(n, 'جلسة واحدة', 'جلستين', 'جلسات', 'جلسة'); }
+  function plantsLabel(n) { return countLabel(n, 'شتلة واحدة', 'شتلتين', 'شتلات', 'شتلة'); }
+  function tasksLabel(n) { return countLabel(n, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة'); }
 
   var AR_DAYS = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -82,9 +94,9 @@
 
   function defaultState() {
     return {
-      version: 2,
+      version: 3,
       ui: { screen: 'focus' },
-      settings: { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, theme: 'system', dailyGoal: 4 },
+      settings: { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, themeName: 'forest', themeMode: 'system' },
       tasks: [],
       sessions: [],
       active: null
@@ -92,13 +104,15 @@
   }
 
   function normSettings(raw, base) {
-    var out = { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, theme: 'system', dailyGoal: 4 };
+    var out = { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, themeName: 'forest', themeMode: 'system' };
     if (raw && typeof raw === 'object') {
       if (isFinite(raw.sessionMin)) out.sessionMin = clamp(Math.round(raw.sessionMin), 5, 90);
       if (isFinite(raw.breakMin)) out.breakMin = clamp(Math.round(raw.breakMin), 1, 30);
       if (typeof raw.autoBreak === 'boolean') out.autoBreak = raw.autoBreak;
       if (typeof raw.sound === 'boolean') out.sound = raw.sound;
-      if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') out.theme = raw.theme;
+      if (raw.themeName === 'forest' || raw.themeName === 'night' || raw.themeName === 'sand' || raw.themeName === 'bloom') out.themeName = raw.themeName;
+      if (raw.themeMode === 'light' || raw.themeMode === 'dark' || raw.themeMode === 'system') out.themeMode = raw.themeMode;
+      if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') out.themeMode = raw.theme;
       if (isFinite(raw.dailyGoal)) out.dailyGoal = clamp(Math.round(raw.dailyGoal), 1, 12);
     }
     return base ? Object.assign(base, out) : out;
@@ -165,6 +179,11 @@
   function load() {
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+    if (!raw) {
+      for (var i = 0; i < LEGACY_KEYS.length && !raw; i += 1) {
+        try { raw = localStorage.getItem(LEGACY_KEYS[i]); } catch (e2) { raw = null; }
+      }
+    }
     if (!raw) return defaultState();
     try { return hydrate(JSON.parse(raw)); } catch (e) { return defaultState(); }
   }
@@ -237,6 +256,15 @@
 
   var KIND_LABEL = { tree: 'شجرة', flower: 'زهرة', sprout: 'برعم', seed: 'بذرة' };
 
+  var CLOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4l2.6 1.6M9.5 3h5"/></svg>';
+
+  var KIND_ICON = {
+    seed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5v-5"/><circle cx="12" cy="12" r="2.4"/><path d="M5 19.5h14"/></svg>',
+    sprout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 14.5c-3.4 0-5.6-2.2-5.6-5.4 3.4 0 5.6 2 5.6 5.4z"/><path d="M12 12.4c3 0 5-2 5-4.8-3 0-5 1.8-5 4.8z"/><path d="M8 20h8"/></svg>',
+    flower: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="7" cy="12" r="2.2"/><circle cx="17" cy="12" r="2.2"/></svg>',
+    tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="5.4"/><path d="M12 14v6.4"/><path d="M9 20.4h6"/></svg>'
+  };
+
   var MILESTONES = [
     { at: 5, name: 'بستان صغير' },
     { at: 10, name: 'جنينة' },
@@ -249,9 +277,9 @@
 
   function plantSvg(min) {
     var kind = plantKind(min);
-    var a = 'var(--accent)';
-    var b = 'var(--accent-2)';
-    var soil = 'var(--surface-3)';
+    var a = 'var(--leaf-1)';
+    var b = 'var(--leaf-2)';
+    var soil = 'var(--soil)';
 
     if (kind === 'seed') {
       return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
@@ -381,19 +409,34 @@
 
   /* ---------------------------------------------------------------- theme */
 
+  var THEMES = [
+    { id: 'forest', name: 'غابة', light: '#edf0e3', dark: '#16261d', dot1: '#2c4d34', dot2: '#a7c39c' },
+    { id: 'night', name: 'ليل', light: '#edf1f8', dark: '#0f1a2c', dot1: '#24406b', dot2: '#94b2d8' },
+    { id: 'sand', name: 'رمل', light: '#f5eedf', dark: '#251c14', dot1: '#7a5a33', dot2: '#cfae7f' },
+    { id: 'bloom', name: 'زهر', light: '#f4edf2', dark: '#1f1720', dot1: '#5b3350', dot2: '#c99dba' }
+  ];
+
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-  function resolvedTheme() {
-    var t = state.settings.theme;
-    if (t === 'light' || t === 'dark') return t;
+  function themeById(id) {
+    for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i];
+    return THEMES[0];
+  }
+
+  function resolvedMode() {
+    var m = state.settings.themeMode;
+    if (m === 'light' || m === 'dark') return m;
     return mqDark && mqDark.matches ? 'dark' : 'light';
   }
 
   function applyTheme() {
-    var theme = resolvedTheme();
-    document.documentElement.setAttribute('data-theme', theme);
+    var theme = themeById(state.settings.themeName);
+    var mode = resolvedMode();
+    var html = document.documentElement;
+    html.setAttribute('data-theme', theme.id);
+    html.setAttribute('data-mode', mode);
     var meta = $('#metaTheme');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0e1512' : '#f6f5f1');
+    if (meta) meta.setAttribute('content', mode === 'dark' ? theme.dark : theme.light);
   }
 
   /* ---------------------------------------------------------------- timer */
@@ -582,13 +625,13 @@
     var sub = '';
     if (name === 'focus') {
       var done = sessionsOn(todayKey()).length;
-      sub = done ? 'خلصت ' + num(done) + ' جلسة النهاردة' : 'لسه مفيش جلسات النهاردة';
+      sub = done ? 'خلصت ' + sessionsLabel(done) + ' النهاردة' : 'لسه مفيش جلسات النهاردة';
     } else if (name === 'tasks') {
       var open = state.tasks.filter(function (t) { return !t.done; }).length;
-      sub = open ? num(open) + ' مهمة مستنياك' : 'كل المهام خلصت';
+      sub = !state.tasks.length ? 'لسه مفيش مهام' : (open ? tasksLabel(open) + ' مستنياك' : 'كل المهام خلصت');
     } else if (name === 'garden') {
       var p = plants().length;
-      sub = p ? num(p) + ' شتلة في الجنينة' : 'الجنينة فاضية لسه';
+      sub = p ? plantsLabel(p) + ' في الجنينة' : 'الجنينة فاضية لسه';
     } else if (name === 'stats') {
       sub = 'إجمالي ' + fmtDuration(totalMinutes());
     } else if (name === 'settings') {
@@ -688,6 +731,27 @@
       addBtn('إلغاء الجلسة', 'btn-danger', confirmAbandon);
     }
 
+    /* session length presets */
+    var chipHost = $('#lengthChips');
+    if (chipHost) {
+      var presets = [15, 25, 45, 60];
+      chipHost.innerHTML = presets.map(function (m) {
+        var on = !a && state.settings.sessionMin === m;
+        return '<button class="chip-btn' + (on ? ' on' : '') + '" type="button" data-min="' + m + '"' + (a ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<span class="chip-ico">' + CLOCK_ICON + '</span>' +
+          '<span class="chip-label">' + num(m) + ' د</span></button>';
+      }).join('');
+      $$('.chip-btn', chipHost).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (state.active) return;
+          state.settings.sessionMin = parseInt(b.getAttribute('data-min'), 10);
+          save();
+          renderFocus();
+          updateSub();
+        });
+      });
+    }
+
     /* goal card */
     var done = sessionsOn(todayKey()).length;
     var goal = state.settings.dailyGoal;
@@ -696,7 +760,7 @@
     goalCard.innerHTML =
       '<div class="goal-top"><span class="goal-label">هدف النهاردة</span><span class="goal-value">' + num(done) + ' من ' + num(goal) + ' جلسات</span></div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      (done >= goal ? '<div class="goal-done">وصلت لهدفك النهاردة 🌿</div>' : '<div class="goal-done" style="color:var(--text-3)">باقي ' + num(goal - done) + ' جلسة على الهدف</div>');
+      (done >= goal ? '<div class="goal-done">وصلت لهدفك النهاردة 🌿</div>' : '<div class="goal-done muted">باقي ' + sessionsLabel(goal - done) + ' على الهدف</div>');
 
     /* today's sessions */
     var list = $('#todaySessions');
@@ -914,8 +978,8 @@
       '<div style="flex:1;min-width:0">' +
       '<div class="banner-title">' + (reached ? esc(reached.name) : 'جنينة جديدة') + '</div>' +
       '<div class="banner-sub">' + (next
-        ? num(list.length) + ' شتلة · باقي ' + num(next.at - list.length) + ' على «' + esc(next.name) + '»'
-        : num(list.length) + ' شتلة · وصلت لآخر مرحلة') +
+        ? plantsLabel(list.length) + ' · باقي ' + plantsLabel(next.at - list.length) + ' على «' + esc(next.name) + '»'
+        : plantsLabel(list.length) + ' · وصلت لآخر مرحلة') +
       '</div></div></div>';
 
     if (!list.length) {
@@ -930,7 +994,17 @@
       });
     }
 
-    legend.innerHTML = '<span>بذرة: أقل من 10 د</span><span>برعم: 10–24 د</span><span>زهرة: 25–44 د</span><span>شجرة: 45 د أو أكتر</span>';
+    var kindChips = [
+      { id: 'seed', label: 'بذرة', hint: 'أقل من 10 د' },
+      { id: 'sprout', label: 'برعم', hint: '10–24 د' },
+      { id: 'flower', label: 'زهرة', hint: '25–44 د' },
+      { id: 'tree', label: 'شجرة', hint: '45 د أو أكتر' }
+    ];
+    legend.innerHTML = kindChips.map(function (k) {
+      return '<div class="chip-btn static" title="' + esc(k.hint) + '">' +
+        '<span class="chip-ico">' + KIND_ICON[k.id] + '</span>' +
+        '<span class="chip-label">' + esc(k.label) + '</span></div>';
+    }).join('');
   }
 
   /* ----- stats ----- */
@@ -1035,14 +1109,31 @@
       }
     });
 
+    var pick = $('#themePick');
+    pick.innerHTML = THEMES.map(function (t) {
+      var on = state.settings.themeName === t.id;
+      return '<button class="theme-swatch' + (on ? ' on' : '') + '" type="button" data-theme-name="' + t.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="dot-pair"><i style="background:' + t.dot1 + '"></i><i style="background:' + t.dot2 + '"></i></span>' +
+        '<span class="sw-label">' + esc(t.name) + '</span></button>';
+    }).join('');
+    $$('button', pick).forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.settings.themeName = b.getAttribute('data-theme-name');
+        save();
+        applyTheme();
+        renderSettings();
+        toast('الثيم: ' + themeById(state.settings.themeName).name);
+      });
+    });
+
     var seg = $('#themeSeg');
-    var themes = [{ id: 'system', label: 'تلقائي' }, { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }];
-    seg.innerHTML = themes.map(function (t) {
-      return '<button type="button" data-theme-opt="' + t.id + '" class="' + (state.settings.theme === t.id ? 'on' : '') + '">' + t.label + '</button>';
+    var modes = [{ id: 'system', label: 'تلقائي' }, { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }];
+    seg.innerHTML = modes.map(function (t) {
+      return '<button type="button" data-mode-opt="' + t.id + '" class="' + (state.settings.themeMode === t.id ? 'on' : '') + '">' + t.label + '</button>';
     }).join('');
     $$('button', seg).forEach(function (b) {
       b.addEventListener('click', function () {
-        state.settings.theme = b.getAttribute('data-theme-opt');
+        state.settings.themeMode = b.getAttribute('data-mode-opt');
         save();
         applyTheme();
         renderSettings();
@@ -1070,7 +1161,7 @@
   function exportData() {
     var payload = {
       app: 'focus-garden',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       settings: state.settings,
       tasks: state.tasks,
@@ -1147,12 +1238,13 @@
 
     $('#themeQuick').addEventListener('click', function () {
       var order = ['system', 'light', 'dark'];
-      var i = order.indexOf(state.settings.theme);
-      state.settings.theme = order[(i + 1) % order.length];
+      var labels = { system: 'تلقائي', light: 'فاتح', dark: 'غامق' };
+      var i = order.indexOf(state.settings.themeMode);
+      state.settings.themeMode = order[(i + 1) % order.length];
       save();
       applyTheme();
       renderSettings();
-      toast('المظهر: ' + (state.settings.theme === 'system' ? 'تلقائي' : state.settings.theme === 'light' ? 'فاتح' : 'غامق'));
+      toast('المظهر: ' + labels[state.settings.themeMode]);
     });
 
     $('#exportBtn').addEventListener('click', exportData);
@@ -1196,7 +1288,7 @@
 
     if (mqDark && mqDark.addEventListener) {
       mqDark.addEventListener('change', function () {
-        if (state.settings.theme === 'system') applyTheme();
+        if (state.settings.themeMode === 'system') applyTheme();
       });
     }
   }
