@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="جنينة التركيز">
-  <rect width="512" height="512" fill="#73a89a"/>
-  <g fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 316 V152"/>
-    <path d="M256 196 C 214 196 190 176 190 148 C 228 148 250 166 256 196 Z" fill="#ffffff" stroke="none"/>
-    <path d="M256 168 C 298 168 322 148 322 120 C 284 120 262 138 256 168 Z" fill="#ffffff" stroke="none"/>
-    <path d="M256 244 C 210 244 186 224 186 196 C 226 196 250 214 256 244 Z" fill="#ffffff" stroke="none"/>
-    <path d="M256 216 C 302 216 326 196 326 168 C 286 168 262 186 256 216 Z" fill="#ffffff" stroke="none"/>
-    <path d="M186 316 H326 L306 400 H206 Z" fill="none"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#2f7f6c"/>
+  <ellipse cx="256" cy="392" rx="112" ry="16" fill="#25685a" opacity=".55"/>
+  <path d="M196 300h120l-16 88a18 18 0 0 1-18 15h-52a18 18 0 0 1-18-15z" fill="#f7f5f0"/>
+  <rect x="176" y="272" width="160" height="34" rx="17" fill="#f7f5f0"/>
+  <path d="M256 300V150" stroke="#f7f5f0" stroke-width="16" stroke-linecap="round"/>
+  <path d="M256 214c-52 0-84-30-84-76 52 0 84 28 84 76z" fill="#9fdcc9"/>
+  <path d="M256 186c48 0 78-28 78-70-48 0-78 26-78 70z" fill="#cdeee2"/>
 </svg>
