@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="forest" data-mode="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f5f1" id="metaTheme">
+<meta name="theme-color" content="#16261d" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="جنينة التركيز">
@@ -15,13 +15,22 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
+<div class="bg" aria-hidden="true">
+  <span class="blob b1"></span>
+  <span class="blob b2"></span>
+  <span class="blob b3"></span>
+  <span class="leaves"></span>
+  <span class="veil"></span>
+</div>
+
 <div class="app">
   <header class="topbar">
     <div class="topbar-text">
       <h1 class="topbar-title" id="screenTitle">التركيز</h1>
       <p class="topbar-sub" id="screenSub"></p>
     </div>
-    <button class="icon-btn" id="themeQuick" type="button" aria-label="تبديل المظهر">
+    <button class="round-btn" id="themeQuick" type="button" aria-label="تبديل المظهر">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
     </button>
   </header>
@@ -29,25 +38,27 @@
   <main class="screens" id="screens">
 
     <section class="screen" data-screen="focus" aria-label="التركيز">
-      <div class="card timer-card">
-        <div class="ring-wrap">
+      <div class="panel hero">
+        <div class="ring-wrap" id="ringWrap">
           <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="ring-track" cx="100" cy="100" r="86"></circle>
-            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="86"></circle>
+            <circle class="ring-track" cx="100" cy="100" r="92"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="92"></circle>
           </svg>
           <div class="ring-center">
-            <div class="timer-digits" id="timerDigits">25:00</div>
+            <div class="timer-digits serif" id="timerDigits">25:00</div>
             <div class="timer-phase" id="timerPhase">جاهز تبدأ</div>
           </div>
         </div>
-        <button class="task-pick" id="taskPick" type="button"></button>
-        <div class="timer-actions" id="timerActions"></div>
+        <button class="pick" id="taskPick" type="button"></button>
+        <div class="actions" id="timerActions"></div>
       </div>
 
-      <div class="card goal-card" id="goalCard"></div>
+      <div class="chips" id="lengthChips" aria-label="طول الجلسة"></div>
+
+      <div class="panel goal" id="goalCard"></div>
 
       <div class="section-head">
-        <h2>جلسات النهاردة</h2>
+        <h2 class="serif">جلسات النهاردة</h2>
         <span class="section-note" id="todayCount"></span>
       </div>
       <div class="stack" id="todaySessions"></div>
@@ -65,14 +76,14 @@
       <div id="gardenBanner"></div>
       <div class="garden-grid" id="gardenGrid"></div>
       <div id="gardenEmpty"></div>
-      <div class="legend" id="gardenLegend"></div>
+      <div class="chips" id="gardenLegend" aria-label="أنواع الشتلات"></div>
     </section>
 
     <section class="screen" data-screen="stats" aria-label="أرقامي">
       <div class="stat-grid" id="statGrid"></div>
-      <div class="card">
+      <div class="panel">
         <div class="card-head">
-          <h2>وقت التركيز آخر 7 أيام</h2>
+          <h2 class="serif">وقت التركيز آخر 7 أيام</h2>
           <span class="section-note" id="weekTotal"></span>
         </div>
         <div class="chart" id="weekChart"></div>
@@ -81,26 +92,27 @@
     </section>
 
     <section class="screen" data-screen="settings" aria-label="الإعدادات">
-      <div class="card">
-        <h2 class="group-title">الجلسة</h2>
+      <div class="panel">
+        <h2 class="group-title serif">المظهر</h2>
+        <div class="theme-pick" id="themePick" role="group" aria-label="الثيم"></div>
+        <div class="segmented" id="themeSeg" role="group" aria-label="فاتح أو غامق"></div>
+      </div>
+      <div class="panel">
+        <h2 class="group-title serif">الجلسة</h2>
         <div class="row" data-row="sessionMin"></div>
         <div class="row" data-row="breakMin"></div>
         <div class="row" data-row="autoBreak"></div>
         <div class="row" data-row="sound"></div>
         <div class="row" data-row="dailyGoal"></div>
       </div>
-      <div class="card">
-        <h2 class="group-title">المظهر</h2>
-        <div class="segmented" id="themeSeg" role="group" aria-label="المظهر"></div>
-      </div>
-      <div class="card">
-        <h2 class="group-title">البيانات</h2>
+      <div class="panel">
+        <h2 class="group-title serif">البيانات</h2>
         <p class="card-note">كل حاجة محفوظة على التليفون نفسه. لو غيّرت الموبايل، صدّر نسخة وهاتها على الجهاز الجديد.</p>
         <button class="btn btn-ghost btn-block" id="exportBtn" type="button">تصدير نسخة من البيانات</button>
         <button class="btn btn-ghost btn-block" id="importBtn" type="button">استيراد نسخة</button>
         <button class="btn btn-danger btn-block" id="resetBtn" type="button">مسح كل البيانات</button>
       </div>
-      <p class="footnote">جنينة التركيز · نسخة 2 · بتشتغل من غير نت</p>
+      <p class="footnote">جنينة التركيز · نسخة 3 · بتشتغل من غير نت</p>
     </section>
 
   </main>
@@ -132,7 +144,7 @@
 <div class="backdrop" id="backdrop" hidden></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-grip"></div>
-  <h2 class="sheet-title" id="sheetTitle"></h2>
+  <h2 class="sheet-title serif" id="sheetTitle"></h2>
   <div class="sheet-body" id="sheetBody"></div>
   <div class="sheet-actions" id="sheetActions"></div>
 </div>
