@@ -1,5 +1,5 @@
-/* جنينة التركيز — service worker */
-const CACHE = 'focus-garden-v2-cache';
+/* جنينة التركيز — service worker (v3) */
+const CACHE = 'focus-garden-v3-cache';
 const SHELL = [
   './',
   'index.html',
@@ -8,7 +8,9 @@ const SHELL = [
   'manifest.json',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './markazi-ar.woff2',
+  './markazi-lat.woff2'
 ];
 
 self.addEventListener('install', (event) => {
