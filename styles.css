@@ -406,7 +406,7 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px 16px calc(var(--nav-h) + 34px + env(safe-area-inset-bottom));
+  padding: 6px 16px calc(var(--nav-h) + 50px + env(safe-area-inset-bottom));
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -904,7 +904,7 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
   to { opacity: 1; transform: none; }
 }
 
-.plant-tile svg { width: 76%; height: auto; }
+.plant-tile svg { width: 80%; height: auto; }
 .plant-when { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 /* ---------------- stats ---------------- */
