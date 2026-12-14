@@ -38,6 +38,7 @@ html {
 html[data-theme="forest"][data-mode="dark"] {
   --bg-0: #0d1710;
   --bg-1: #16261d;
+  --chrome: #0d1c14;
   --blob-1: rgba(74, 116, 84, 0.55);
   --blob-2: rgba(120, 150, 96, 0.30);
   --blob-3: rgba(28, 60, 44, 0.75);
@@ -60,7 +61,7 @@ html[data-theme="forest"][data-mode="dark"] {
   --pot: #f0e9d6;
   --soil: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.42);
-  --nav-bg: rgba(20, 34, 26, 0.86);
+  --nav-bg: rgba(13, 28, 20, 0.9);
   --track: rgba(255, 255, 255, 0.12);
 }
 
@@ -68,6 +69,7 @@ html[data-theme="forest"][data-mode="dark"] {
 html[data-theme="forest"][data-mode="light"] {
   --bg-0: #dfe6d6;
   --bg-1: #edf0e3;
+  --chrome: #c2ceb9;
   --blob-1: rgba(150, 178, 128, 0.55);
   --blob-2: rgba(196, 210, 170, 0.60);
   --blob-3: rgba(120, 150, 110, 0.30);
@@ -90,7 +92,7 @@ html[data-theme="forest"][data-mode="light"] {
   --pot: #fbfaf2;
   --soil: rgba(29, 45, 34, 0.14);
   --shadow: rgba(38, 56, 40, 0.16);
-  --nav-bg: rgba(250, 251, 245, 0.82);
+  --nav-bg: rgba(194, 206, 185, 0.9);
   --track: rgba(29, 45, 34, 0.10);
 }
 
@@ -98,6 +100,7 @@ html[data-theme="forest"][data-mode="light"] {
 html[data-theme="night"][data-mode="dark"] {
   --bg-0: #070d18;
   --bg-1: #0f1a2c;
+  --chrome: #081221;
   --blob-1: rgba(58, 96, 152, 0.55);
   --blob-2: rgba(96, 132, 186, 0.28);
   --blob-3: rgba(18, 40, 72, 0.80);
@@ -120,7 +123,7 @@ html[data-theme="night"][data-mode="dark"] {
   --pot: #eef3fa;
   --soil: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.5);
-  --nav-bg: rgba(12, 21, 35, 0.86);
+  --nav-bg: rgba(8, 18, 33, 0.9);
   --track: rgba(255, 255, 255, 0.12);
 }
 
@@ -128,6 +131,7 @@ html[data-theme="night"][data-mode="dark"] {
 html[data-theme="night"][data-mode="light"] {
   --bg-0: #dde4ef;
   --bg-1: #edf1f8;
+  --chrome: #bfcbdc;
   --blob-1: rgba(148, 172, 206, 0.55);
   --blob-2: rgba(198, 212, 232, 0.62);
   --blob-3: rgba(120, 148, 190, 0.30);
@@ -150,7 +154,7 @@ html[data-theme="night"][data-mode="light"] {
   --pot: #fbfcfe;
   --soil: rgba(22, 34, 58, 0.14);
   --shadow: rgba(30, 46, 74, 0.18);
-  --nav-bg: rgba(248, 250, 254, 0.82);
+  --nav-bg: rgba(191, 203, 220, 0.9);
   --track: rgba(22, 34, 58, 0.10);
 }
 
@@ -158,6 +162,7 @@ html[data-theme="night"][data-mode="light"] {
 html[data-theme="sand"][data-mode="dark"] {
   --bg-0: #17110c;
   --bg-1: #251c14;
+  --chrome: #1a120b;
   --blob-1: rgba(122, 92, 58, 0.55);
   --blob-2: rgba(150, 118, 78, 0.30);
   --blob-3: rgba(52, 36, 22, 0.80);
@@ -180,7 +185,7 @@ html[data-theme="sand"][data-mode="dark"] {
   --pot: #f7eedd;
   --soil: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.45);
-  --nav-bg: rgba(32, 24, 17, 0.86);
+  --nav-bg: rgba(26, 18, 11, 0.9);
   --track: rgba(255, 255, 255, 0.12);
 }
 
@@ -188,6 +193,7 @@ html[data-theme="sand"][data-mode="dark"] {
 html[data-theme="sand"][data-mode="light"] {
   --bg-0: #e9dfcb;
   --bg-1: #f5eedf;
+  --chrome: #d6c7af;
   --blob-1: rgba(198, 168, 124, 0.55);
   --blob-2: rgba(228, 210, 178, 0.62);
   --blob-3: rgba(178, 146, 104, 0.30);
@@ -210,7 +216,7 @@ html[data-theme="sand"][data-mode="light"] {
   --pot: #fffdf6;
   --soil: rgba(50, 39, 26, 0.14);
   --shadow: rgba(74, 56, 32, 0.18);
-  --nav-bg: rgba(253, 249, 241, 0.82);
+  --nav-bg: rgba(214, 199, 175, 0.9);
   --track: rgba(50, 39, 26, 0.10);
 }
 
@@ -218,6 +224,7 @@ html[data-theme="sand"][data-mode="light"] {
 html[data-theme="bloom"][data-mode="dark"] {
   --bg-0: #120d12;
   --bg-1: #1f1720;
+  --chrome: #190f17;
   --blob-1: rgba(112, 68, 100, 0.55);
   --blob-2: rgba(148, 96, 128, 0.28);
   --blob-3: rgba(52, 30, 48, 0.80);
@@ -240,7 +247,7 @@ html[data-theme="bloom"][data-mode="dark"] {
   --pot: #f8ecf3;
   --soil: rgba(0, 0, 0, 0.35);
   --shadow: rgba(0, 0, 0, 0.45);
-  --nav-bg: rgba(28, 20, 28, 0.86);
+  --nav-bg: rgba(25, 15, 23, 0.9);
   --track: rgba(255, 255, 255, 0.12);
 }
 
@@ -248,6 +255,7 @@ html[data-theme="bloom"][data-mode="dark"] {
 html[data-theme="bloom"][data-mode="light"] {
   --bg-0: #e8dfe6;
   --bg-1: #f4edf2;
+  --chrome: #d5c4cf;
   --blob-1: rgba(200, 160, 188, 0.55);
   --blob-2: rgba(226, 200, 216, 0.62);
   --blob-3: rgba(178, 132, 160, 0.30);
@@ -270,7 +278,7 @@ html[data-theme="bloom"][data-mode="light"] {
   --pot: #fffafd;
   --soil: rgba(46, 31, 43, 0.14);
   --shadow: rgba(70, 44, 64, 0.18);
-  --nav-bg: rgba(252, 248, 251, 0.82);
+  --nav-bg: rgba(213, 196, 207, 0.9);
   --track: rgba(46, 31, 43, 0.10);
 }
 
@@ -278,10 +286,10 @@ html[data-theme="bloom"][data-mode="light"] {
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-html, body { height: 100%; margin: 0; padding: 0; }
+html, body { height: 100%; margin: 0; padding: 0; background-color: var(--chrome, var(--bg-0)); }
 
 body {
-  background: var(--bg-1);
+  background: var(--chrome, var(--bg-0));
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 15px;
@@ -309,6 +317,19 @@ svg { display: block; }
   overflow: hidden;
   z-index: 0;
   background: linear-gradient(170deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-0) 100%);
+  transition: background 0.4s ease;
+}
+
+/* the top and bottom bands settle to the exact chrome colour, so the strip the
+   phone paints around the app is the same shade as the app's own edge */
+.bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, var(--chrome) 0, rgba(0, 0, 0, 0) 56px),
+    linear-gradient(to top, var(--chrome) 0, rgba(0, 0, 0, 0) 56px);
   transition: background 0.4s ease;
 }
 
@@ -1114,6 +1135,8 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
   padding: calc(14px + var(--safe-top)) calc(22px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(22px + var(--safe-left));
   text-align: center;
   background:
+    linear-gradient(to bottom, var(--chrome) 0, rgba(0, 0, 0, 0) 56px),
+    linear-gradient(to top, var(--chrome) 0, rgba(0, 0, 0, 0) 56px),
     radial-gradient(130% 95% at 50% 0%, var(--blob-1) 0%, rgba(0, 0, 0, 0) 62%),
     linear-gradient(170deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-0) 100%);
   transition: background 0.4s ease;
