@@ -475,14 +475,19 @@
 
   /* ---------------------------------------------------------------- theme */
 
+  /* the chrome colour is the ground the app actually shows at its top and
+     bottom edges, so the system bars and the page are the same shade */
   var THEMES = [
-    { id: 'forest', name: 'غابة', light: '#edf0e3', dark: '#16261d', dot1: '#2c4d34', dot2: '#a7c39c' },
-    { id: 'night', name: 'ليل', light: '#edf1f8', dark: '#0f1a2c', dot1: '#24406b', dot2: '#94b2d8' },
-    { id: 'sand', name: 'رمل', light: '#f5eedf', dark: '#251c14', dot1: '#7a5a33', dot2: '#cfae7f' },
-    { id: 'bloom', name: 'زهر', light: '#f4edf2', dark: '#1f1720', dot1: '#5b3350', dot2: '#c99dba' }
+    { id: 'forest', name: 'غابة', light: '#c2ceb9', dark: '#0d1c14', dot1: '#2c4d34', dot2: '#a7c39c' },
+    { id: 'night', name: 'ليل', light: '#bfcbdc', dark: '#081221', dot1: '#24406b', dot2: '#94b2d8' },
+    { id: 'sand', name: 'رمل', light: '#d6c7af', dark: '#1a120b', dot1: '#7a5a33', dot2: '#cfae7f' },
+    { id: 'bloom', name: 'زهر', light: '#d5c4cf', dark: '#190f17', dot1: '#5b3350', dot2: '#c99dba' }
   ];
 
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (mqDark && mqDark.addEventListener) {
+    mqDark.addEventListener('change', function () { if (state.settings.themeMode === 'system') applyTheme(); });
+  }
 
   function themeById(id) {
     for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i];
@@ -585,16 +590,43 @@
   }
 
   function exitImmersive() {
+    /* the app stays fullscreen; leaving a session only gives the orientation back */
     hideSessionControls();
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        var p = document.exitFullscreen();
-        if (p && p.catch) p.catch(function () {});
-      }
-    } catch (e) { /* nothing to exit */ }
     try {
       if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
     } catch (e) { /* nothing locked */ }
+  }
+
+  /* ----- whole-app fullscreen ----- */
+
+  var fsPending = false;
+
+  /* called from inside a real touch or click, never on load */
+  function goFullscreen() {
+    if (fsPending || document.fullscreenElement) return;
+    var root = document.documentElement;
+    if (!root.requestFullscreen) return;
+    fsPending = true;
+    try {
+      var p = root.requestFullscreen({ navigationUI: 'hide' });
+      if (p && p.then) {
+        p.then(function () { fsPending = false; }, function () { fsPending = false; });
+      } else {
+        fsPending = false;
+      }
+    } catch (e) {
+      fsPending = false;
+    }
+  }
+
+  function bindFullscreen() {
+    var handler = function () { goFullscreen(); };
+    document.addEventListener('pointerup', handler, true);
+    document.addEventListener('click', handler, true);
+    document.addEventListener('fullscreenchange', function () {
+      /* if it drops out for any reason, the next touch is the chance to go back in */
+      if (!document.fullscreenElement) fsPending = false;
+    });
   }
 
   function startFocus() {
@@ -1480,6 +1512,7 @@
     applyTheme();
     bindChrome();
     bindSessionView();
+    bindFullscreen();
 
     /* pick up a session that ran out while the app was closed */
     var a = state.active;
