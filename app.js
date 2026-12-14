@@ -30,6 +30,7 @@
   function sessionsLabel(n) { return countLabel(n, 'جلسة واحدة', 'جلستين', 'جلسات', 'جلسة'); }
   function plantsLabel(n) { return countLabel(n, 'شتلة واحدة', 'شتلتين', 'شتلات', 'شتلة'); }
   function tasksLabel(n) { return countLabel(n, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة'); }
+  function minutesLabel(n) { return countLabel(n, 'دقيقة واحدة', 'دقيقتين', 'دقايق', 'دقيقة'); }
 
   var AR_DAYS = ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
   var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -247,22 +248,22 @@
 
   function pickedTask() { return taskById(state.ui.taskId); }
 
-  function plantKind(min) {
-    if (min >= 45) return 'tree';
-    if (min >= 25) return 'flower';
+  function plantStage(min) {
+    if (min >= 45) return 'big';
+    if (min >= 25) return 'young';
     if (min >= 10) return 'sprout';
     return 'seed';
   }
 
-  var KIND_LABEL = { tree: 'شجرة', flower: 'زهرة', sprout: 'برعم', seed: 'بذرة' };
+  var STAGE_LABEL = { big: 'شجرة', young: 'شتلة', sprout: 'برعم', seed: 'بذرة' };
 
   var CLOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4l2.6 1.6M9.5 3h5"/></svg>';
 
   var KIND_ICON = {
     seed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5v-5"/><circle cx="12" cy="12" r="2.4"/><path d="M5 19.5h14"/></svg>',
     sprout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 14.5c-3.4 0-5.6-2.2-5.6-5.4 3.4 0 5.6 2 5.6 5.4z"/><path d="M12 12.4c3 0 5-2 5-4.8-3 0-5 1.8-5 4.8z"/><path d="M8 20h8"/></svg>',
-    flower: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="7" cy="12" r="2.2"/><circle cx="17" cy="12" r="2.2"/></svg>',
-    tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="5.4"/><path d="M12 14v6.4"/><path d="M9 20.4h6"/></svg>'
+    young: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="4.6"/><path d="M12 15.6v4.8"/><path d="M9 20.4h6"/></svg>',
+    big: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="5.4"/><path d="M12 14v6.4"/><path d="M9 20.4h6"/></svg>'
   };
 
   var MILESTONES = [
@@ -275,48 +276,113 @@
 
   /* --------------------------------------------------------------- plants */
 
-  function plantSvg(min) {
-    var kind = plantKind(min);
-    var a = 'var(--leaf-1)';
-    var b = 'var(--leaf-2)';
-    var soil = 'var(--soil)';
+  /* Every species has its own silhouette and its own colours, picked by the
+     session id, so ten plants in the garden read as ten different plants
+     instead of ten copies of the theme accent. */
+  var SPECIES = [
+    { id: 'oak', name: 'بلوطة', leaf: '#6fb066', leaf2: '#4d8a4b', wood: '#8a5a3b', accent: '' },
+    { id: 'pine', name: 'صنوبر', leaf: '#4f9270', leaf2: '#31664e', wood: '#6b4a33', accent: '' },
+    { id: 'blossom', name: 'زهرة', leaf: '#f6bcd1', leaf2: '#e086a5', wood: '#8a5a3b', accent: '#fff4e2' },
+    { id: 'palm', name: 'نخلة', leaf: '#58a486', leaf2: '#3b8066', wood: '#b3854a', accent: '#d9a15e' },
+    { id: 'maple', name: 'قيقب', leaf: '#e7a953', leaf2: '#c8812e', wood: '#7a4a2c', accent: '' },
+    { id: 'berry', name: 'توت', leaf: '#63a077', leaf2: '#7cbc90', wood: '#7a4a2c', accent: '#d9645f' },
+    { id: 'olive', name: 'زيتون', leaf: '#a9bf8d', leaf2: '#8fae76', wood: '#8a6a4a', accent: '#7d9a63' }
+  ];
 
-    if (kind === 'seed') {
-      return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
-        '<ellipse cx="32" cy="54" rx="15" ry="3.6" fill="' + soil + '"/>' +
-        '<path d="M32 54V45" stroke="' + a + '" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M32 47c-5.5 0-9-3.2-9-7.6 5.6 0 9 2.8 9 7.6z" fill="' + b + '"/>' +
-        '</svg>';
+  function speciesOf(id) {
+    var s = String(id || '');
+    var h = 7;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003;
+    return SPECIES[h % SPECIES.length];
+  }
+
+  function seedBody(sp) {
+    return '<ellipse cx="32" cy="52" rx="14" ry="3.4" fill="var(--soil)"/>' +
+      '<ellipse cx="32" cy="50.5" rx="4.6" ry="3.4" fill="' + sp.leaf2 + '"/>' +
+      '<path d="M32 49V43" stroke="' + sp.wood + '" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M32 45.4c-4.8 0-7.6-2.6-7.6-6.4 4.8 0 7.6 2.4 7.6 6.4z" fill="' + sp.leaf + '"/>';
+  }
+
+  function sproutBody(sp) {
+    return '<ellipse cx="32" cy="54" rx="14" ry="3.4" fill="var(--soil)"/>' +
+      '<path d="M32 54V33" stroke="' + sp.leaf2 + '" stroke-width="2.8" stroke-linecap="round"/>' +
+      '<path d="M32 44c-7.4 0-11.8-4-11.8-10.4 7.4 0 11.8 3.8 11.8 10.4z" fill="' + sp.leaf + '"/>' +
+      '<path d="M32 38c6.6 0 10.6-3.6 10.6-9.4-6.6 0-10.6 3.4-10.6 9.4z" fill="' + sp.leaf2 + '"/>';
+  }
+
+  /* the full grown silhouette, drawn with its roots at y = 56 */
+  function speciesBody(sp) {
+    if (sp.id === 'oak') {
+      return '<path d="M32 56V40" stroke="' + sp.wood + '" stroke-width="4.4" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="25" r="13.4" fill="' + sp.leaf + '"/>' +
+        '<circle cx="21.6" cy="31" r="9.4" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="42.4" cy="31" r="9.4" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="32" cy="16.4" r="8.6" fill="' + sp.leaf2 + '"/>';
     }
-    if (kind === 'sprout') {
-      return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
-        '<ellipse cx="32" cy="55" rx="15" ry="3.6" fill="' + soil + '"/>' +
-        '<path d="M32 55V31" stroke="' + a + '" stroke-width="2.8" stroke-linecap="round"/>' +
-        '<path d="M32 42c-7 0-11.5-4-11.5-10 7 0 11.5 3.6 11.5 10z" fill="' + b + '"/>' +
-        '<path d="M32 36c6.4 0 10.5-3.6 10.5-9-6.4 0-10.5 3.2-10.5 9z" fill="' + a + '"/>' +
-        '</svg>';
+    if (sp.id === 'pine') {
+      return '<path d="M32 56V44" stroke="' + sp.wood + '" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M32 8 44 26H20z" fill="' + sp.leaf + '"/>' +
+        '<path d="M32 19 46.5 38H17.5z" fill="' + sp.leaf2 + '"/>' +
+        '<path d="M32 31 50 50H14z" fill="' + sp.leaf + '"/>';
     }
-    if (kind === 'flower') {
-      return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
-        '<ellipse cx="32" cy="56" rx="15" ry="3.6" fill="' + soil + '"/>' +
-        '<path d="M32 56V30" stroke="' + a + '" stroke-width="2.8" stroke-linecap="round"/>' +
-        '<path d="M32 47c-7.5 0-12-4-12-10.5 7.5 0 12 3.8 12 10.5z" fill="' + b + '"/>' +
-        '<path d="M32 41c6.6 0 10.6-3.6 10.6-9.4-6.6 0-10.6 3.2-10.6 9.4z" fill="' + a + '"/>' +
-        '<circle cx="32" cy="22" r="4.6" fill="var(--gold)"/>' +
-        '<circle cx="32" cy="13.5" r="4.4" fill="' + b + '"/>' +
-        '<circle cx="40.5" cy="18" r="4.4" fill="' + b + '"/>' +
-        '<circle cx="37.8" cy="28" r="4.4" fill="' + b + '"/>' +
-        '<circle cx="26.2" cy="28" r="4.4" fill="' + b + '"/>' +
-        '<circle cx="23.5" cy="18" r="4.4" fill="' + b + '"/>' +
-        '</svg>';
+    if (sp.id === 'blossom') {
+      return '<path d="M32 56V38" stroke="' + sp.wood + '" stroke-width="4" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="26" r="13.4" fill="' + sp.leaf + '"/>' +
+        '<circle cx="23.6" cy="22" r="5" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="40" cy="24" r="4.4" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="33" cy="33.4" r="4.8" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="27" cy="31" r="2.6" fill="' + sp.accent + '"/>' +
+        '<circle cx="38.4" cy="32.4" r="2.4" fill="' + sp.accent + '"/>' +
+        '<circle cx="35.6" cy="17.6" r="2.2" fill="' + sp.accent + '"/>';
     }
-    return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
-      '<ellipse cx="32" cy="57" rx="16" ry="3.6" fill="' + soil + '"/>' +
-      '<path d="M32 57V36" stroke="var(--gold)" stroke-width="4.2" stroke-linecap="round"/>' +
-      '<circle cx="32" cy="24" r="14" fill="' + a + '"/>' +
-      '<circle cx="22" cy="30" r="9.5" fill="' + b + '"/>' +
-      '<circle cx="42" cy="30" r="9.5" fill="' + b + '"/>' +
-      '<circle cx="32" cy="16" r="8.5" fill="' + b + '"/>' +
+    if (sp.id === 'palm') {
+      return '<path d="M33 56c0-9-1.4-17-1-25" stroke="' + sp.wood + '" stroke-width="4.2" stroke-linecap="round" fill="none"/>' +
+        '<path d="M32 31c-8.4-1-14.6-6.4-16.6-13.6 9.4 0 15.6 5.2 16.6 13.6z" fill="' + sp.leaf + '"/>' +
+        '<path d="M32 31c8.4-1 14.6-6.4 16.6-13.6-9.4 0-15.6 5.2-16.6 13.6z" fill="' + sp.leaf2 + '"/>' +
+        '<path d="M32 30c-4.6-6.6-5.4-14-2.4-20.4 5.2 5.6 6 12.8 2.4 20.4z" fill="' + sp.leaf2 + '"/>' +
+        '<path d="M32 30c4.6-6.6 5.4-14 2.4-20.4-5.2 5.6-6 12.8-2.4 20.4z" fill="' + sp.leaf + '"/>' +
+        '<circle cx="28.6" cy="32.6" r="2.2" fill="' + sp.accent + '"/>' +
+        '<circle cx="35.4" cy="32.6" r="2.2" fill="' + sp.accent + '"/>';
+    }
+    if (sp.id === 'maple') {
+      /* a lobed autumn crown, so it does not read as a star or a copy of the oak */
+      return '<path d="M32 56V32" stroke="' + sp.wood + '" stroke-width="4.2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="26" r="13" fill="' + sp.leaf + '"/>' +
+        '<circle cx="22.6" cy="30.4" r="8" fill="' + sp.leaf + '"/>' +
+        '<circle cx="41.4" cy="30.4" r="8" fill="' + sp.leaf + '"/>' +
+        '<circle cx="32" cy="18.6" r="7.4" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="25" cy="25.4" r="4.6" fill="' + sp.leaf2 + '"/>';
+    }
+    if (sp.id === 'berry') {
+      return '<path d="M32 56V41" stroke="' + sp.wood + '" stroke-width="4" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="31" r="13" fill="' + sp.leaf + '"/>' +
+        '<circle cx="23.6" cy="36" r="8" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="40.4" cy="36" r="8" fill="' + sp.leaf2 + '"/>' +
+        '<circle cx="26.6" cy="29.4" r="2.4" fill="' + sp.accent + '"/>' +
+        '<circle cx="36.6" cy="26.6" r="2.4" fill="' + sp.accent + '"/>' +
+        '<circle cx="32.4" cy="36.4" r="2.4" fill="' + sp.accent + '"/>' +
+        '<circle cx="21.6" cy="38.6" r="2.2" fill="' + sp.accent + '"/>' +
+        '<circle cx="42.6" cy="39" r="2.2" fill="' + sp.accent + '"/>';
+    }
+    /* olive: a slim cypress shape */
+    return '<path d="M32 56V30" stroke="' + sp.wood + '" stroke-width="3.6" stroke-linecap="round"/>' +
+      '<path d="M32 7c6.6 6.6 9.6 14.4 9.6 20.6 0 6-4.2 9.4-9.6 9.4s-9.6-3.4-9.6-9.4C22.4 21.4 25.4 13.6 32 7z" fill="' + sp.leaf + '"/>' +
+      '<path d="M32 14c3.6 4 5.4 9 5.4 13.4 0 4-2.4 6.2-5.4 6.2s-5.4-2.2-5.4-6.2c0-4.4 1.8-9.4 5.4-13.4z" fill="' + sp.leaf2 + '"/>' +
+      '<circle cx="26.4" cy="30" r="2.2" fill="' + sp.accent + '"/>' +
+      '<circle cx="37.6" cy="33" r="2.2" fill="' + sp.accent + '"/>';
+  }
+
+  function plantSvg(s) {
+    var sp = speciesOf(s && s.id);
+    var min = (s && s.minutes) || 0;
+    var stage = plantStage(min);
+    var head = '<svg viewBox="0 0 64 64" aria-hidden="true">';
+    if (stage === 'seed') return head + seedBody(sp) + '</svg>';
+    if (stage === 'sprout') return head + sproutBody(sp) + '</svg>';
+    var k = stage === 'young' ? 0.74 : 1;
+    return head +
+      '<ellipse cx="32" cy="57" rx="15.5" ry="3.4" fill="var(--soil)"/>' +
+      '<g transform="translate(32 56) scale(' + k + ') translate(-32 -56)">' + speciesBody(sp) + '</g>' +
       '</svg>';
   }
 
@@ -539,8 +605,9 @@
     stopTick();
     if (a.phase === 'focus') {
       var t = taskById(a.taskId);
+      var sid = uid();
       state.sessions.push({
-        id: uid(),
+        id: sid,
         taskId: a.taskId || null,
         taskName: t ? t.name : '',
         startedAt: a.startedAt,
@@ -552,7 +619,7 @@
       save();
       renderAll();
       chime();
-      toast('كبرت ' + KIND_LABEL[plantKind(a.plannedMin)] + ' جديدة في الجنينة');
+      toast('زرعت ' + speciesOf(sid).name + ' جديدة في الجنينة');
       if (state.settings.autoBreak && !state.active) {
         setTimeout(function () { if (!state.active) startBreak(); }, 700);
       }
@@ -987,9 +1054,10 @@
     } else {
       list.forEach(function (s) {
         var tile = document.createElement('div');
+        var sp = speciesOf(s.id);
         tile.className = 'plant-tile';
-        tile.innerHTML = plantSvg(s.minutes) + '<span class="plant-when">' + num(s.minutes) + ' د</span>';
-        tile.title = (s.taskName || 'تركيز حر') + ' · ' + num(s.minutes) + ' دقيقة · ' + shortDate(s.endedAt);
+        tile.innerHTML = plantSvg(s) + '<span class="plant-when">' + num(s.minutes) + ' د</span>';
+        tile.title = sp.name + ' · ' + (s.taskName || 'تركيز حر') + ' · ' + minutesLabel(s.minutes) + ' · ' + shortDate(s.endedAt);
         grid.appendChild(tile);
       });
     }
@@ -997,8 +1065,8 @@
     var kindChips = [
       { id: 'seed', label: 'بذرة', hint: 'أقل من 10 د' },
       { id: 'sprout', label: 'برعم', hint: '10–24 د' },
-      { id: 'flower', label: 'زهرة', hint: '25–44 د' },
-      { id: 'tree', label: 'شجرة', hint: '45 د أو أكتر' }
+      { id: 'young', label: 'شتلة', hint: '25–44 د' },
+      { id: 'big', label: 'شجرة', hint: '45 د أو أكتر' }
     ];
     legend.innerHTML = kindChips.map(function (k) {
       return '<div class="chip-btn static" title="' + esc(k.hint) + '">' +
