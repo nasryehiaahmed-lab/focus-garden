@@ -848,7 +848,7 @@
       wrap.classList.remove('is-break');
       ring.setAttribute('stroke-dashoffset', String(circumference));
       ring.classList.add('is-empty');
-      document.title = 'جنينة التركيز';
+      document.title = 'Grove';
       return;
     }
 
@@ -870,7 +870,7 @@
       sessionNode('sessionPhase').textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
     }
 
-    document.title = fmtClockMs(rem) + ' · جنينة التركيز';
+    document.title = fmtClockMs(rem) + ' · Grove';
   }
 
   function renderFocus() {
