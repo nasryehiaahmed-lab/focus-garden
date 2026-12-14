@@ -1120,7 +1120,9 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
 }
 .session[hidden] { display: none; }
 
-.session-head { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+/* nothing on this screen but the timer: the labels stay in the DOM for the
+   status text but are not drawn */
+.session-head { display: none; }
 .session-phase {
   font-size: clamp(11px, 2.1vmin, 15px);
   font-weight: 600;
@@ -1140,14 +1142,34 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
 .session-digits {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(104px, 42vmin, 300px);
+  font-size: clamp(104px, 45vmin, 320px);
   line-height: 0.84;
   letter-spacing: -0.02em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  transition: opacity 0.3s ease, color 0.3s ease;
 }
+/* a paused session reads as stopped without adding a word */
+.session-digits.is-paused { opacity: 0.55; }
 
-.session-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+/* controls live behind a tap and fade out again on their own. They are out of
+   flow so the timer is the only thing the layout centres. */
+.session-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(26px + var(--safe-bottom));
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0 calc(22px + var(--safe-left)) 0 calc(22px + var(--safe-right));
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.session.show-controls .session-actions { opacity: 1; pointer-events: auto; transform: none; }
 .session-actions .btn { min-width: 138px; }
 
 /* landscape on a phone: the digits own the width, everything else gets tight */
@@ -1156,7 +1178,8 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
   .session-head { gap: 0; }
   .session-phase { font-size: 11px; letter-spacing: 0.14em; }
   .session-task { font-size: clamp(12px, 2.4vmin, 16px); }
-  .session-digits { font-size: clamp(120px, 62vmin, 330px); line-height: 0.8; }
+  .session-digits { font-size: clamp(120px, 68vmin, 340px); line-height: 0.8; }
+  .session-actions { bottom: calc(16px + var(--safe-bottom)); }
   .session-actions .btn { min-width: 124px; }
 }
 
