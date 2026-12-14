@@ -528,19 +528,42 @@
 
   function sessionNode(id) { return document.getElementById(id); }
 
+  var controlsTimer = null;
+
+  function hideSessionControls() {
+    if (controlsTimer) { clearTimeout(controlsTimer); controlsTimer = null; }
+    var view = sessionNode('sessionView');
+    if (view) view.classList.remove('show-controls');
+  }
+
+  function showSessionControls() {
+    var view = sessionNode('sessionView');
+    if (!view || view.hidden) return;
+    view.classList.add('show-controls');
+    if (controlsTimer) clearTimeout(controlsTimer);
+    controlsTimer = setTimeout(function () {
+      controlsTimer = null;
+      view.classList.remove('show-controls');
+    }, 3500);
+  }
+
   function syncSessionView() {
     var view = sessionNode('sessionView');
     if (!view) return;
     var on = inFocusSession();
+    if (!on && !view.hidden) hideSessionControls();
     view.hidden = !on;
     document.documentElement.classList.toggle('is-session', on);
     if (!on) return;
     var a = state.active;
     var t = taskById(a.taskId);
+    /* the labels are kept for the status text and for screen readers, not drawn */
     sessionNode('sessionTask').textContent = t ? t.name : 'من غير مهمة';
     sessionNode('sessionPhase').textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
     sessionNode('sessionToggle').textContent = a.pausedAt ? 'استكمال' : 'إيقاف مؤقت';
-    sessionNode('sessionDigits').textContent = fmtClockMs(remainingMs());
+    var digits = sessionNode('sessionDigits');
+    digits.textContent = fmtClockMs(remainingMs());
+    digits.classList.toggle('is-paused', !!a.pausedAt);
   }
 
   /* must be called straight from the tap handler, before anything async,
@@ -562,6 +585,7 @@
   }
 
   function exitImmersive() {
+    hideSessionControls();
     try {
       if (document.fullscreenElement && document.exitFullscreen) {
         var p = document.exitFullscreen();
@@ -808,7 +832,9 @@
     else phase.textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
 
     if (a.phase === 'focus' && !sessionNode('sessionView').hidden) {
-      sessionNode('sessionDigits').textContent = fmtClockMs(rem);
+      var sd = sessionNode('sessionDigits');
+      sd.textContent = fmtClockMs(rem);
+      sd.classList.toggle('is-paused', !!a.pausedAt);
       sessionNode('sessionPhase').textContent = a.pausedAt ? 'الجلسة واقفة' : 'وقت التركيز';
     }
 
@@ -1432,8 +1458,13 @@
   }
 
   function bindSessionView() {
+    var view = sessionNode('sessionView');
     var toggle = sessionNode('sessionToggle');
     var end = sessionNode('sessionEnd');
+    if (view) {
+      view.addEventListener('pointerdown', function () { showSessionControls(); });
+      view.addEventListener('touchstart', function () { showSessionControls(); }, { passive: true });
+    }
     if (toggle) toggle.addEventListener('click', function () {
       if (state.active && state.active.pausedAt) resumeActive();
       else pauseActive();
