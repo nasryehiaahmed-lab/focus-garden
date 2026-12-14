@@ -30,6 +30,8 @@ html {
   /* safe areas, in one place so they are easy to read and to override in tests */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 /* forest — dark */
@@ -1096,6 +1098,66 @@ html[data-mode="light"] .veil { background: radial-gradient(120% 60% at 50% 0%, 
   font-size: 11px;
   color: var(--ink-3);
   padding: 8px 0 6px;
+}
+
+/* ---------------- immersive session ---------------- */
+
+.session {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3.4vh, 30px);
+  padding: calc(14px + var(--safe-top)) calc(22px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(22px + var(--safe-left));
+  text-align: center;
+  background:
+    radial-gradient(130% 95% at 50% 0%, var(--blob-1) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(170deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-0) 100%);
+  transition: background 0.4s ease;
+}
+.session[hidden] { display: none; }
+
+.session-head { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.session-phase {
+  font-size: clamp(11px, 2.1vmin, 15px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.session-task {
+  font-family: var(--font-display);
+  font-size: clamp(14px, 3vmin, 22px);
+  color: var(--ink-3);
+  max-width: 74vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-digits {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(104px, 42vmin, 300px);
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.session-actions .btn { min-width: 138px; }
+
+/* landscape on a phone: the digits own the width, everything else gets tight */
+@media (orientation: landscape) and (max-height: 500px) {
+  .session { gap: clamp(4px, 1.6vh, 12px); }
+  .session-head { gap: 0; }
+  .session-phase { font-size: 11px; letter-spacing: 0.14em; }
+  .session-task { font-size: clamp(12px, 2.4vmin, 16px); }
+  .session-digits { font-size: clamp(120px, 62vmin, 330px); line-height: 0.8; }
+  .session-actions .btn { min-width: 124px; }
 }
 
 /* ---------------- floating tab bar ---------------- */
