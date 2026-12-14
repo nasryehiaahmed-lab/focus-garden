@@ -1,24 +1,144 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>جنينة التركيز</title>
-    <meta name="description" content="مهامك وتايمر تركيز، وكل جلسة تخلصها بتزرع شتلة في الجنينة.">
-    <meta name="theme-color" content="#73a89a">
-    <link rel="manifest" href="./manifest.json">
-    <link rel="icon" href="./icon.svg" sizes="any" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="./icon.svg">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="جنينة التركيز">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f5f1" id="metaTheme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="جنينة التركيز">
+<title>جنينة التركيز</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <main id="app"></main>
-    <noscript>
-        <div style="padding:24px;font-family:system-ui,sans-serif">التطبيق ده محتاج JavaScript عشان يشتغل. فعّله في المتصفح وجرّب تاني.</div>
-    </noscript>
-    <script src="./app.js"></script>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-text">
+      <h1 class="topbar-title" id="screenTitle">التركيز</h1>
+      <p class="topbar-sub" id="screenSub"></p>
+    </div>
+    <button class="icon-btn" id="themeQuick" type="button" aria-label="تبديل المظهر">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </header>
+
+  <main class="screens" id="screens">
+
+    <section class="screen" data-screen="focus" aria-label="التركيز">
+      <div class="card timer-card">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-track" cx="100" cy="100" r="86"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="86"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="timer-digits" id="timerDigits">25:00</div>
+            <div class="timer-phase" id="timerPhase">جاهز تبدأ</div>
+          </div>
+        </div>
+        <button class="task-pick" id="taskPick" type="button"></button>
+        <div class="timer-actions" id="timerActions"></div>
+      </div>
+
+      <div class="card goal-card" id="goalCard"></div>
+
+      <div class="section-head">
+        <h2>جلسات النهاردة</h2>
+        <span class="section-note" id="todayCount"></span>
+      </div>
+      <div class="stack" id="todaySessions"></div>
+    </section>
+
+    <section class="screen" data-screen="tasks" aria-label="المهام">
+      <button class="btn btn-primary btn-block" id="addTaskBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        مهمة جديدة
+      </button>
+      <div class="stack" id="taskList"></div>
+    </section>
+
+    <section class="screen" data-screen="garden" aria-label="الجنينة">
+      <div id="gardenBanner"></div>
+      <div class="garden-grid" id="gardenGrid"></div>
+      <div id="gardenEmpty"></div>
+      <div class="legend" id="gardenLegend"></div>
+    </section>
+
+    <section class="screen" data-screen="stats" aria-label="أرقامي">
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>وقت التركيز آخر 7 أيام</h2>
+          <span class="section-note" id="weekTotal"></span>
+        </div>
+        <div class="chart" id="weekChart"></div>
+      </div>
+      <div id="statsEmpty"></div>
+    </section>
+
+    <section class="screen" data-screen="settings" aria-label="الإعدادات">
+      <div class="card">
+        <h2 class="group-title">الجلسة</h2>
+        <div class="row" data-row="sessionMin"></div>
+        <div class="row" data-row="breakMin"></div>
+        <div class="row" data-row="autoBreak"></div>
+        <div class="row" data-row="sound"></div>
+        <div class="row" data-row="dailyGoal"></div>
+      </div>
+      <div class="card">
+        <h2 class="group-title">المظهر</h2>
+        <div class="segmented" id="themeSeg" role="group" aria-label="المظهر"></div>
+      </div>
+      <div class="card">
+        <h2 class="group-title">البيانات</h2>
+        <p class="card-note">كل حاجة محفوظة على التليفون نفسه. لو غيّرت الموبايل، صدّر نسخة وهاتها على الجهاز الجديد.</p>
+        <button class="btn btn-ghost btn-block" id="exportBtn" type="button">تصدير نسخة من البيانات</button>
+        <button class="btn btn-ghost btn-block" id="importBtn" type="button">استيراد نسخة</button>
+        <button class="btn btn-danger btn-block" id="resetBtn" type="button">مسح كل البيانات</button>
+      </div>
+      <p class="footnote">جنينة التركيز · نسخة 2 · بتشتغل من غير نت</p>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="أقسام التطبيق">
+    <button class="tab" data-tab="focus" type="button" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.5 1.6M9 2.5h6"/></svg>
+      <span>التركيز</span>
+    </button>
+    <button class="tab" data-tab="tasks" type="button" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l2 2 3.5-4M4 15l2 2 3.5-4M13 7h7M13 16h7"/></svg>
+      <span>المهام</span>
+    </button>
+    <button class="tab" data-tab="garden" type="button" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10M12 12c-3.5 0-6-2.4-6-6 3.6 0 6 2.2 6 6zM12 14c3.6 0 6-2.4 6-6-3.6 0-6 2.2-6 6zM8 21h8"/></svg>
+      <span>الجنينة</span>
+    </button>
+    <button class="tab" data-tab="stats" type="button" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+      <span>أرقامي</span>
+    </button>
+    <button class="tab" data-tab="settings" type="button" role="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.2 6.2 4.5 4.5M19.5 19.5l-1.7-1.7M6.2 17.8l-1.7 1.7M19.5 4.5l-1.7 1.7"/></svg>
+      <span>الإعدادات</span>
+    </button>
+  </nav>
+</div>
+
+<div class="backdrop" id="backdrop" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-grip"></div>
+  <h2 class="sheet-title" id="sheetTitle"></h2>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-actions" id="sheetActions"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
 </body>
 </html>
