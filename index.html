@@ -38,6 +38,8 @@
   <main class="screens" id="screens">
 
     <section class="screen" data-screen="focus" aria-label="التركيز">
+      <div id="quoteCard"></div>
+
       <div class="panel hero">
         <div class="ring-wrap" id="ringWrap">
           <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
@@ -57,6 +59,14 @@
 
       <div class="panel goal" id="goalCard"></div>
 
+      <div id="reviewCard"></div>
+
+      <div class="section-head">
+        <h2 class="serif">مشاريعي</h2>
+        <button class="section-link" id="addProjectBtn" type="button">مشروع جديد</button>
+      </div>
+      <div class="stack" id="projectList"></div>
+
       <div class="section-head">
         <h2 class="serif">جلسات النهاردة</h2>
         <span class="section-note" id="todayCount"></span>
@@ -70,6 +80,14 @@
         مهمة جديدة
       </button>
       <div class="stack" id="taskList"></div>
+    </section>
+
+    <section class="screen" data-screen="project" aria-label="المشروع">
+      <div id="projectView"></div>
+    </section>
+
+    <section class="screen" data-screen="review" aria-label="تقييم اليوم">
+      <div id="reviewView"></div>
     </section>
 
     <section class="screen" data-screen="garden" aria-label="الجنينة">
@@ -88,6 +106,7 @@
         </div>
         <div class="chart" id="weekChart"></div>
       </div>
+      <button class="btn btn-ghost btn-block" id="openReviewBtn" type="button">تقييم النهاردة</button>
       <div id="statsEmpty"></div>
     </section>
 
@@ -104,6 +123,7 @@
         <div class="row" data-row="autoBreak"></div>
         <div class="row" data-row="sound"></div>
         <div class="row" data-row="dailyGoal"></div>
+        <div class="row" data-row="dayGoalMin"></div>
       </div>
       <div class="panel">
         <h2 class="group-title serif">البيانات</h2>
@@ -112,7 +132,7 @@
         <button class="btn btn-ghost btn-block" id="importBtn" type="button">استيراد نسخة</button>
         <button class="btn btn-danger btn-block" id="resetBtn" type="button">مسح كل البيانات</button>
       </div>
-      <p class="footnote">جنينة التركيز · نسخة 3 · بتشتغل من غير نت</p>
+      <p class="footnote">جنينة التركيز · نسخة 4 · بتشتغل من غير نت</p>
     </section>
 
   </main>
@@ -147,6 +167,7 @@
     <span class="session-task" id="sessionTask"></span>
   </div>
   <div class="session-digits serif" id="sessionDigits">25:00</div>
+  <div class="session-warn" id="sessionWarn" hidden></div>
   <div class="session-actions">
     <button class="btn btn-ghost" id="sessionEnd" type="button">أنهي الجلسة</button>
     <button class="btn btn-primary" id="sessionToggle" type="button">إيقاف مؤقت</button>
