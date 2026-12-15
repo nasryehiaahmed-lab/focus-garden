@@ -5,6 +5,24 @@
   var KEY = 'focus-garden';
   var LEGACY_KEYS = ['focus-garden-v2'];
   var DAY_MS = 86400000;
+  var TONE_COUNT = 5;
+
+  var PROJECT_ICONS = {
+    leaf: '<path d="M12 21V9M12 11c-3.4 0-5.8-2.2-5.8-5.6C9.6 5.4 12 7.5 12 11zM12 13c3.4 0 5.8-2.2 5.8-5.6C14.4 7.4 12 9.5 12 13z"/>',
+    work: '<rect x="3.4" y="7.6" width="17.2" height="11.2" rx="2.6"/><path d="M8.6 7.6V6.2a2.2 2.2 0 0 1 2.2-2.2h2.4a2.2 2.2 0 0 1 2.2 2.2v1.4M3.4 12.4h17.2"/>',
+    book: '<path d="M4 5.2h5.2a2.8 2.8 0 0 1 2.8 2.8v11.4a2.4 2.4 0 0 0-2.4-2.2H4zM20 5.2h-5.2A2.8 2.8 0 0 0 12 8v11.4a2.4 2.4 0 0 1 2.4-2.2H20z"/>',
+    money: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v8.8M14.4 9.8c0-1.1-1-1.9-2.4-1.9s-2.4.8-2.4 1.9 1 1.6 2.4 1.9 2.4.8 2.4 1.9-1 1.9-2.4 1.9-2.4-.8-2.4-1.9"/>',
+    target: '<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1"/>',
+    pen: '<path d="M4 20l1.1-4.2L15.4 5.5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 18.9z"/><path d="M14.2 6.7l3.1 3.1"/>',
+    calc: '<rect x="5.6" y="3.4" width="12.8" height="17.2" rx="2.4"/><path d="M8.6 7.6h6.8M8.7 12h.1M12 12h.1M15.3 12h.1M8.7 16.4h.1M12 16.4h.1M15.3 16.4h.1"/>',
+    laptop: '<rect x="4.6" y="5.4" width="14.8" height="9.6" rx="1.8"/><path d="M2.6 18.4h18.8"/>'
+  };
+  var ICON_ORDER = ['leaf', 'work', 'book', 'money', 'target', 'pen', 'calc', 'laptop'];
+
+  function iconSvg(id) {
+    var path = PROJECT_ICONS[id] || PROJECT_ICONS.leaf;
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+  }
 
   /* ---------------------------------------------------------------- utils */
 
@@ -95,17 +113,19 @@
 
   function defaultState() {
     return {
-      version: 3,
-      ui: { screen: 'focus' },
-      settings: { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, themeName: 'forest', themeMode: 'system' },
+      version: 4,
+      ui: { screen: 'focus', projectId: null, taskId: null },
+      settings: { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, dayGoalMin: 240, themeName: 'forest', themeMode: 'system' },
+      projects: [],
       tasks: [],
       sessions: [],
+      exits: [],
       active: null
     };
   }
 
   function normSettings(raw, base) {
-    var out = { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, themeName: 'forest', themeMode: 'system' };
+    var out = { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, dayGoalMin: 240, themeName: 'forest', themeMode: 'system' };
     if (raw && typeof raw === 'object') {
       if (isFinite(raw.sessionMin)) out.sessionMin = clamp(Math.round(raw.sessionMin), 5, 90);
       if (isFinite(raw.breakMin)) out.breakMin = clamp(Math.round(raw.breakMin), 1, 30);
@@ -115,8 +135,33 @@
       if (raw.themeMode === 'light' || raw.themeMode === 'dark' || raw.themeMode === 'system') out.themeMode = raw.themeMode;
       if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') out.themeMode = raw.theme;
       if (isFinite(raw.dailyGoal)) out.dailyGoal = clamp(Math.round(raw.dailyGoal), 1, 12);
+      if (isFinite(raw.dayGoalMin)) out.dayGoalMin = clamp(Math.round(raw.dayGoalMin / 15) * 15, 30, 720);
     }
     return base ? Object.assign(base, out) : out;
+  }
+
+  function normProject(p) {
+    if (!p || typeof p !== 'object') return null;
+    var name = String(p.name == null ? '' : p.name).trim();
+    if (!name) return null;
+    return {
+      id: typeof p.id === 'string' && p.id ? p.id : uid(),
+      name: name.slice(0, 60),
+      icon: PROJECT_ICONS[p.icon] ? p.icon : 'leaf',
+      tone: isFinite(p.tone) ? clamp(Math.round(p.tone), 0, TONE_COUNT - 1) : 0,
+      dream: !!p.dream,
+      createdAt: isFinite(p.createdAt) ? p.createdAt : Date.now()
+    };
+  }
+
+  function normExit(e) {
+    if (!e || typeof e !== 'object') return null;
+    if (!isFinite(e.at)) return null;
+    return {
+      id: typeof e.id === 'string' && e.id ? e.id : uid(),
+      at: e.at,
+      seconds: isFinite(e.seconds) ? clamp(Math.round(e.seconds), 1, 86400) : 60
+    };
   }
 
   function normTask(t) {
@@ -128,6 +173,8 @@
       name: name.slice(0, 120),
       note: String(t.note == null ? '' : t.note).trim().slice(0, 400),
       done: !!t.done,
+      projectId: typeof t.projectId === 'string' && t.projectId ? t.projectId : null,
+      parentId: typeof t.parentId === 'string' && t.parentId ? t.parentId : null,
       createdAt: isFinite(t.createdAt) ? t.createdAt : Date.now()
     };
   }
@@ -138,6 +185,7 @@
     return {
       id: typeof s.id === 'string' && s.id ? s.id : uid(),
       taskId: typeof s.taskId === 'string' ? s.taskId : null,
+      projectId: typeof s.projectId === 'string' && s.projectId ? s.projectId : null,
       taskName: String(s.taskName == null ? '' : s.taskName).slice(0, 120),
       startedAt: isFinite(s.startedAt) ? s.startedAt : s.endedAt,
       endedAt: s.endedAt,
@@ -153,6 +201,7 @@
     var out = {
       phase: a.phase,
       taskId: typeof a.taskId === 'string' ? a.taskId : null,
+      projectId: typeof a.projectId === 'string' && a.projectId ? a.projectId : null,
       startedAt: a.startedAt,
       endsAt: a.endsAt,
       plannedMin: isFinite(a.plannedMin) ? a.plannedMin : 25,
@@ -167,13 +216,49 @@
     var s = defaultState();
     if (!raw || typeof raw !== 'object') return s;
     s.settings = normSettings(raw.settings);
+    if (Array.isArray(raw.projects)) s.projects = raw.projects.map(normProject).filter(Boolean);
     if (Array.isArray(raw.tasks)) s.tasks = raw.tasks.map(normTask).filter(Boolean);
     if (Array.isArray(raw.sessions)) s.sessions = raw.sessions.map(normSession).filter(Boolean);
+    if (Array.isArray(raw.exits)) s.exits = raw.exits.map(normExit).filter(Boolean).slice(-400);
     s.active = normActive(raw.active);
+
+    /* a task keeps a project that still exists, and at most one level of sub-tasks */
+    var known = {};
+    s.projects.forEach(function (p) { known[p.id] = true; });
+    var byId = {};
+    s.tasks.forEach(function (t) { byId[t.id] = t; });
+    s.tasks.forEach(function (t) {
+      if (t.projectId && !known[t.projectId]) t.projectId = null;
+      if (!t.parentId) return;
+      var parent = byId[t.parentId];
+      if (!parent || parent.id === t.id || parent.parentId) { t.parentId = null; return; }
+      t.projectId = parent.projectId;
+    });
+
+    /* everything saved before projects existed lands in one default project */
+    if (!s.projects.length) {
+      var loose = s.tasks.filter(function (t) { return !t.projectId; });
+      if (loose.length) {
+        var home = {
+          id: 'proj-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          name: '\u0639\u0627\u0645',
+          icon: 'leaf',
+          tone: 0,
+          dream: false,
+          createdAt: Date.now()
+        };
+        s.projects.push(home);
+        loose.forEach(function (t) { t.projectId = home.id; });
+      }
+    }
+
     if (raw.ui && typeof raw.ui.screen === 'string') {
-      var ok = ['focus', 'tasks', 'garden', 'stats', 'settings'];
+      var ok = ['focus', 'tasks', 'garden', 'stats', 'settings', 'project', 'review'];
       if (ok.indexOf(raw.ui.screen) >= 0) s.ui.screen = raw.ui.screen;
     }
+    if (raw.ui && typeof raw.ui.projectId === 'string' && known[raw.ui.projectId]) s.ui.projectId = raw.ui.projectId;
+    if (raw.ui && typeof raw.ui.taskId === 'string' && byId[raw.ui.taskId]) s.ui.taskId = raw.ui.taskId;
+    if (s.ui.screen === 'project' && !s.ui.projectId) s.ui.screen = 'focus';
     return s;
   }
 
@@ -247,6 +332,214 @@
   }
 
   function pickedTask() { return taskById(state.ui.taskId); }
+
+  /* -------------------------------------------------------------- projects */
+
+
+  var MORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg>';
+  var PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  var LEAF_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 11c-3.4 0-5.8-2.2-5.8-5.6C9.6 5.4 12 7.5 12 11zM12 13c3.4 0 5.8-2.2 5.8-5.6C14.4 7.4 12 9.5 12 13z"/></svg>';
+
+  function toneOf(n) { return 'var(--tone-' + clamp(Math.round(n || 0), 0, TONE_COUNT - 1) + ')'; }
+
+  function projectById(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.projects.length; i++) if (state.projects[i].id === id) return state.projects[i];
+    return null;
+  }
+
+  function tasksInProject(id) {
+    return state.tasks.filter(function (t) { return t.projectId === id; });
+  }
+
+  function topTasks(id) {
+    return state.tasks.filter(function (t) { return t.projectId === id && !t.parentId; })
+      .sort(function (a, b) {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        return a.createdAt - b.createdAt;
+      });
+  }
+
+  function subTasks(id) {
+    return state.tasks.filter(function (t) { return t.parentId === id; })
+      .sort(function (a, b) { return a.createdAt - b.createdAt; });
+  }
+
+  function taskProjectId(id) {
+    var t = taskById(id);
+    return t ? t.projectId : null;
+  }
+
+  function sessionProject(s) {
+    if (!s) return null;
+    if (s.projectId) return s.projectId;
+    return taskProjectId(s.taskId);
+  }
+
+  function projectSessions(id) {
+    return completedSessions().filter(function (s) { return sessionProject(s) === id; });
+  }
+
+  function projectMinutes(id) {
+    return projectSessions(id).reduce(function (sum, s) { return sum + s.minutes; }, 0);
+  }
+
+  function taskMinutes(id) {
+    return completedSessions().filter(function (s) { return s.taskId === id; })
+      .reduce(function (sum, s) { return sum + s.minutes; }, 0);
+  }
+
+  function taskStats(projectId) {
+    var list = tasksInProject(projectId);
+    return {
+      total: list.length,
+      done: list.filter(function (t) { return t.done; }).length
+    };
+  }
+
+  function dreamProjects() {
+    return state.projects.filter(function (p) { return p.dream; });
+  }
+
+  function isDreamProject(id) {
+    var p = projectById(id);
+    return !!(p && p.dream);
+  }
+
+  function weekDays(filterFn) {
+    var days = [];
+    var now = new Date();
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      var key = dayKey(d.getTime());
+      var min = state.sessions.reduce(function (sum, s) {
+        if (!s.completed || dayKey(s.endedAt) !== key) return sum;
+        if (filterFn && !filterFn(s)) return sum;
+        return sum + s.minutes;
+      }, 0);
+      days.push({ key: key, label: AR_DAYS[d.getDay()], min: min, today: i === 0 });
+    }
+    return days;
+  }
+
+  function weekChartHtml(days) {
+    var max = Math.max.apply(null, days.map(function (d) { return d.min; }).concat([1]));
+    return days.map(function (d) {
+      var h = d.min > 0 ? Math.max(10, Math.round((d.min / max) * 100)) : 3;
+      return '<div class="chart-col' + (d.min ? ' has' : '') + (d.today ? ' today' : '') + '">' +
+        '<div class="chart-val">' + (d.min ? num(d.min) : '') + '</div>' +
+        '<div class="chart-bar" style="height:' + h + '%"></div>' +
+        '<div class="chart-day">' + esc(d.label) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function exitsOn(key) {
+    return state.exits.filter(function (e) { return dayKey(e.at) === key; });
+  }
+
+  /* ---------------------------------------------------------------- quotes */
+
+  /* One quote a day, picked by the date, so it stays the same all day and
+     comes back around only after every other quote has had its turn. */
+  var QUOTES = [
+    { t: '\u0627\u0644\u0645\u062e\u0627\u0637\u0631\u0629 \u0627\u0644\u062d\u0642\u064a\u0642\u064a\u0629 \u0625\u0646\u0643 \u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0646\u062a \u0628\u062a\u0639\u0645\u0644 \u0625\u064a\u0647.', a: '\u0648\u0627\u0631\u0646 \u0628\u0627\u0641\u064a\u062a' },
+    { t: '\u0627\u0644\u0633\u0639\u0631 \u0647\u0648 \u0627\u0644\u0644\u064a \u0628\u062a\u062f\u0641\u0639\u0647\u060c \u0648\u0627\u0644\u0642\u064a\u0645\u0629 \u0647\u064a \u0627\u0644\u0644\u064a \u0628\u062a\u062d\u0635\u0644 \u0639\u0644\u064a\u0647.', a: '\u0648\u0627\u0631\u0646 \u0628\u0627\u0641\u064a\u062a' },
+    { t: '\u0627\u0644\u0642\u0627\u0639\u062f\u0629 \u0627\u0644\u0623\u0648\u0644\u0649: \u0645\u062a\u062e\u0633\u0631\u0634 \u0641\u0644\u0648\u0633. \u0627\u0644\u0642\u0627\u0639\u062f\u0629 \u0627\u0644\u062a\u0627\u0646\u064a\u0629: \u0645\u062a\u0646\u0633\u0627\u0634 \u0627\u0644\u0642\u0627\u0639\u062f\u0629 \u0627\u0644\u0623\u0648\u0644\u0649.', a: '\u0648\u0627\u0631\u0646 \u0628\u0627\u0641\u064a\u062a' },
+    { t: '\u0644\u0645\u0627 \u0627\u0644\u0645\u064a\u0629 \u0628\u062a\u0646\u0632\u0644\u060c \u0628\u062a\u0639\u0631\u0641 \u0645\u064a\u0646 \u0643\u0627\u0646 \u0628\u064a\u0633\u0628\u062d \u0645\u0646 \u063a\u064a\u0631 \u0647\u062f\u0648\u0645.', a: '\u0648\u0627\u0631\u0646 \u0628\u0627\u0641\u064a\u062a' },
+    { t: '\u0628\u062a\u0627\u062e\u062f 20 \u0633\u0646\u0629 \u062a\u0628\u0646\u064a \u0633\u0645\u0639\u0629\u060c \u0648\u062e\u0645\u0633 \u062f\u0642\u0627\u064a\u0642 \u062a\u0636\u064a\u0639\u0647\u0627.', a: '\u0648\u0627\u0631\u0646 \u0628\u0627\u0641\u064a\u062a' },
+    { t: '\u0644\u0648 \u0627\u0644\u062d\u0627\u062c\u0629 \u0645\u0647\u0645\u0629 \u0643\u0641\u0627\u064a\u0629\u060c \u0628\u062a\u0639\u0645\u0644\u0647\u0627 \u062d\u062a\u0649 \u0644\u0648 \u0643\u0644 \u0627\u0644\u0627\u062d\u062a\u0645\u0627\u0644\u0627\u062a \u0636\u062f\u0643.', a: '\u0625\u064a\u0644\u0648\u0646 \u0645\u0627\u0633\u0643' },
+    { t: '\u0627\u0644\u0645\u062b\u0627\u0628\u0631\u0629 \u062d\u0627\u062c\u0629 \u0645\u0647\u0645\u0629 \u062c\u062f\u064b\u0627. \u0645\u062a\u0633\u062a\u0633\u0644\u0645\u0634 \u0625\u0644\u0627 \u0644\u0648 \u062e\u0644\u0627\u0635 \u0645\u0641\u064a\u0634 \u0642\u062f\u0627\u0645\u0643 \u062d\u0644.', a: '\u0625\u064a\u0644\u0648\u0646 \u0645\u0627\u0633\u0643' },
+    { t: '\u0627\u0644\u0641\u0634\u0644 \u062e\u064a\u0627\u0631 \u0645\u0642\u0628\u0648\u0644 \u0647\u0646\u0627. \u0644\u0648 \u0645\u0641\u064a\u0634 \u0641\u0634\u0644\u060c \u064a\u0628\u0642\u0649 \u0645\u0634 \u0628\u062a\u0639\u0645\u0644 \u062d\u0627\u062c\u0629 \u062c\u062f\u064a\u062f\u0629.', a: '\u0625\u064a\u0644\u0648\u0646 \u0645\u0627\u0633\u0643' },
+    { t: '\u0627\u0644\u0641\u0634\u0644 \u0648\u0627\u0644\u0627\u0628\u062a\u0643\u0627\u0631 \u062a\u0648\u0623\u0645\u060c \u0645\u0633\u062a\u062d\u064a\u0644 \u062a\u0641\u0635\u0644 \u0628\u064a\u0646\u0647\u0645.', a: '\u062c\u064a\u0641 \u0628\u064a\u0632\u0648\u0633' },
+    { t: '\u0641\u0643\u0631 \u0641\u064a \u0646\u0641\u0633\u0643 \u0648\u0627\u0646\u062a \u0643\u0628\u064a\u0631: \u0647\u062a\u0646\u062f\u0645 \u0625\u0646\u0643 \u062c\u0631\u0628\u062a\u060c \u0648\u0644\u0627 \u0625\u0646\u0643 \u0645\u0627 \u062c\u0631\u0628\u062a\u0634\u061f', a: '\u062c\u064a\u0641 \u0628\u064a\u0632\u0648\u0633' },
+    { t: '\u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u062a\u062c\u0627\u0631\u064a\u0629 \u0647\u064a \u0627\u0644\u0644\u064a \u0627\u0644\u0646\u0627\u0633 \u0628\u062a\u0642\u0648\u0644\u0647 \u0639\u0644\u064a\u0643 \u0644\u0645\u0627 \u062a\u0643\u0648\u0646 \u0645\u0634 \u0641\u064a \u0627\u0644\u0623\u0648\u0636\u0629.', a: '\u062c\u064a\u0641 \u0628\u064a\u0632\u0648\u0633' },
+    { t: '\u0627\u0644\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u0648\u062d\u064a\u062f\u0629 \u062a\u0639\u0645\u0644 \u0634\u063a\u0644 \u0639\u0638\u064a\u0645 \u0647\u064a \u0625\u0646\u0643 \u062a\u062d\u0628 \u0627\u0644\u0644\u064a \u0628\u062a\u0639\u0645\u0644\u0647.', a: '\u0633\u062a\u064a\u0641 \u062c\u0648\u0628\u0632' },
+    { t: '\u0648\u0642\u062a\u0643 \u0645\u062d\u062f\u0648\u062f\u060c \u0645\u062a\u0636\u064a\u0639\u0648\u0634 \u0641\u064a \u0639\u064a\u0634\u0629 \u062d\u062f \u062a\u0627\u0646\u064a.', a: '\u0633\u062a\u064a\u0641 \u062c\u0648\u0628\u0632' },
+    { t: '\u0627\u0644\u0627\u0628\u062a\u0643\u0627\u0631 \u0647\u0648 \u0627\u0644\u0644\u064a \u0628\u064a\u0641\u0631\u0642 \u0628\u064a\u0646 \u0627\u0644\u0642\u0627\u064a\u062f \u0648\u0627\u0644\u062a\u0627\u0628\u0639.', a: '\u0633\u062a\u064a\u0641 \u062c\u0648\u0628\u0632' },
+    { t: '\u062e\u0644\u064a\u0643 \u062c\u0639\u0627\u0646\u060c \u062e\u0644\u064a\u0643 \u0645\u062a\u0647\u0648\u0631.', a: '\u0633\u062a\u064a\u0641 \u062c\u0648\u0628\u0632' },
+    { t: '\u0627\u0644\u0627\u062d\u062a\u0641\u0627\u0644 \u0628\u0627\u0644\u0646\u062c\u0627\u062d \u062d\u0644\u0648\u060c \u0628\u0633 \u0627\u0644\u062f\u0631\u0648\u0633 \u0627\u0644\u0644\u064a \u0645\u0646 \u0627\u0644\u0641\u0634\u0644 \u0623\u0647\u0645.', a: '\u0628\u064a\u0644 \u062c\u064a\u062a\u0633' },
+    { t: '\u0646\u0627\u0645 \u0623\u0630\u0643\u0649 \u0645\u0645\u0627 \u0635\u062d\u064a\u062a.', a: '\u062a\u0634\u0627\u0631\u0644\u064a \u0645\u0648\u0646\u062c\u0631' },
+    { t: '\u0627\u0644\u062f\u0627\u064a\u0645 \u0628\u064a\u0628\u0627\u0646 \u0645\u0633\u062a\u062d\u064a\u0644 \u0644\u062d\u062f \u0645\u0627 \u062d\u062f \u064a\u0639\u0645\u0644\u0647.', a: '\u0646\u064a\u0644\u0633\u0648\u0646 \u0645\u0627\u0646\u062f\u064a\u0644\u0627' },
+    { t: '\u0627\u0644\u0639\u0628\u0642\u0631\u064a\u0629 1% \u0625\u0644\u0647\u0627\u0645 \u064899% \u0639\u0631\u0642.', a: '\u062a\u0648\u0645\u0627\u0633 \u0625\u062f\u064a\u0633\u0648\u0646' },
+    { t: '\u0641\u0634\u0644\u062a \u0645\u0631\u0627\u062a \u0648\u0645\u0631\u0627\u062a\u060c \u0648\u0639\u0634\u0627\u0646 \u0643\u062f\u0647 \u0646\u062c\u062d\u062a.', a: '\u0645\u0627\u064a\u0643\u0644 \u062c\u0648\u0631\u062f\u0627\u0646' },
+    { t: '\u0645\u0634 \u062e\u0627\u064a\u0641 \u0645\u0646 \u0627\u0644\u0644\u064a \u0627\u062a\u062f\u0631\u0628 \u0639\u0644\u0649 \u0639\u0634\u0631\u0629 \u0622\u0644\u0627\u0641 \u0636\u0631\u0628\u0629 \u0645\u0631\u0629\u060c \u062e\u0627\u064a\u0641 \u0645\u0646 \u0627\u0644\u0644\u064a \u0627\u062a\u062f\u0631\u0628 \u0639\u0644\u0649 \u0636\u0631\u0628\u0629 \u0648\u0627\u062d\u062f\u0629 \u0639\u0634\u0631\u0629 \u0622\u0644\u0627\u0641 \u0645\u0631\u0629.', a: '\u0628\u0631\u0648\u0633 \u0644\u064a' },
+    { t: '\u0645\u0634 \u0625\u0646 \u0627\u0644\u0648\u0642\u062a \u0642\u0635\u064a\u0631\u060c \u0625\u062d\u0646\u0627 \u0627\u0644\u0644\u064a \u0628\u0646\u0636\u064a\u0639\u0647.', a: '\u0633\u064a\u0646\u064a\u0643\u0627' },
+    { t: '\u0627\u0644\u0635\u0628\u062d \u0644\u0645\u0627 \u062a\u0644\u0627\u0642\u064a \u0635\u0639\u0648\u0628\u0629 \u062a\u0635\u062d\u0649\u060c \u0642\u0648\u0644 \u0644\u0646\u0641\u0633\u0643: \u0623\u0646\u0627 \u0628\u0635\u062d\u0649 \u0639\u0634\u0627\u0646 \u0623\u0639\u0645\u0644 \u0634\u063a\u0644 \u0625\u0646\u0633\u0627\u0646.', a: '\u0645\u0627\u0631\u0643\u0648\u0633 \u0623\u0648\u0631\u064a\u0644\u064a\u0648\u0633' },
+    { t: '\u0623\u0646\u062a \u0645\u0634 \u0628\u062a\u0631\u062a\u0642\u064a \u0644\u0645\u0633\u062a\u0648\u0649 \u0623\u0647\u062f\u0627\u0641\u0643\u060c \u0623\u0646\u062a \u0628\u062a\u0646\u0632\u0644 \u0644\u0645\u0633\u062a\u0648\u0649 \u0623\u0646\u0638\u0645\u062a\u0643.', a: '\u062c\u064a\u0645\u0633 \u0643\u0644\u064a\u0631' },
+    { t: '\u0627\u0644\u0642\u062f\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u0634\u063a\u0644 \u0627\u0644\u0639\u0645\u064a\u0642 \u0628\u0642\u062a \u0646\u0627\u062f\u0631\u0629\u060c \u0648\u0641\u064a \u0646\u0641\u0633 \u0627\u0644\u0648\u0642\u062a \u0628\u0642\u062a \u0623\u063a\u0644\u0649.', a: '\u0643\u0627\u0644 \u0646\u064a\u0648\u0628\u0631\u062a' },
+    { t: '\u0627\u0644\u0623\u0644\u0645 + \u0627\u0644\u062a\u0623\u0645\u0644 = \u0627\u0644\u062a\u0642\u062f\u0645.', a: '\u0631\u0627\u064a \u062f\u0627\u0644\u064a\u0648' },
+    { t: '\u0627\u0644\u0641\u0634\u0644 \u0641\u0631\u0635\u0629 \u062a\u0628\u062f\u0623 \u0645\u0646 \u062c\u062f\u064a\u062f\u060c \u0628\u0633 \u0628\u0630\u0643\u0627\u0621 \u0623\u0643\u062a\u0631.', a: '\u0647\u0646\u0631\u064a \u0641\u0648\u0631\u062f' },
+    { t: '\u0631\u062d\u0644\u0629 \u0627\u0644\u0623\u0644\u0641 \u0645\u064a\u0644 \u0628\u062a\u0628\u062f\u0623 \u0628\u062e\u0637\u0648\u0629 \u0648\u0627\u062d\u062f\u0629.', a: '\u0644\u0627\u0648 \u062a\u0632\u0648' },
+    { t: '\u0627\u0644\u062a\u0645\u064a\u0651\u0632 \u0645\u0634 \u0641\u0639\u0644\u060c \u0627\u0644\u062a\u0645\u064a\u0651\u0632 \u0639\u0627\u062f\u0629. \u0625\u062d\u0646\u0627 \u0627\u0644\u0644\u064a \u0628\u0646\u0639\u0645\u0644\u0647 \u0628\u0634\u0643\u0644 \u0645\u062a\u0643\u0631\u0631 \u0647\u0648 \u0627\u0644\u0644\u064a \u0628\u0646\u0628\u0642\u0649 \u0639\u0644\u064a\u0647.', a: '\u0648\u064a\u0644 \u062f\u064a\u0648\u0631\u0627\u0646\u062a' },
+    { t: '\u0645\u062a\u0633\u064a\u0628\u0634 \u0634\u063a\u0644 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0644\u0628\u0643\u0631\u0629.', a: '\u0628\u0646\u062c\u0627\u0645\u064a\u0646 \u0641\u0631\u0627\u0646\u0643\u0644\u064a\u0646' },
+    { t: '\u062c\u0630\u0648\u0631 \u0627\u0644\u062a\u0639\u0644\u0645 \u0645\u0631\u0629\u060c \u0628\u0633 \u062b\u0645\u0631\u0647\u0627 \u062d\u0644\u0648.', a: '\u0623\u0631\u0633\u0637\u0648' }
+  ];
+
+  function quoteOfDay() {
+    var parts = todayKey().split('-');
+    var utc = Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    var idx = Math.floor(utc / DAY_MS) % QUOTES.length;
+    if (idx < 0) idx += QUOTES.length;
+    return QUOTES[idx];
+  }
+
+  /* ---------------------------------------------------------------- review */
+
+  function hoursLabel(min) {
+    var h = Math.round((min / 60) * 10) / 10;
+    if (h === 1) return '\u0633\u0627\u0639\u0629';
+    if (h === 2) return '\u0633\u0627\u0639\u062a\u064a\u0646';
+    if (h > 2 && h <= 10) return num(h) + ' \u0633\u0627\u0639\u0627\u062a';
+    return num(h) + ' \u0633\u0627\u0639\u0629';
+  }
+
+  function scoreLabel(score) {
+    if (score <= 0) return '\u064a\u0648\u0645 \u0645\u0646 \u063a\u064a\u0631 \u062a\u0631\u0643\u064a\u0632';
+    if (score < 40) return '\u0628\u062f\u0627\u064a\u0629 \u062e\u0641\u064a\u0641\u0629';
+    if (score < 70) return '\u0646\u0635 \u0627\u0644\u0637\u0631\u064a\u0642';
+    if (score < 90) return '\u064a\u0648\u0645 \u0643\u0648\u064a\u0633';
+    if (score < 100) return '\u064a\u0648\u0645 \u0642\u0648\u064a';
+    return '\u0627\u0644\u0647\u062f\u0641 \u0627\u062a\u063a\u0637\u0649';
+  }
+
+  function reviewAdvice(score, minutes, dreamShare) {
+    var line;
+    if (!minutes) line = '\u0645\u0641\u064a\u0634 \u062f\u0642\u064a\u0642\u0629 \u062a\u0631\u0643\u064a\u0632 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629. \u0645\u0634 \u0645\u062d\u062a\u0627\u062c \u062a\u0639\u0648\u0651\u0636\u060c \u0645\u062d\u062a\u0627\u062c \u062a\u0628\u062f\u0623: \u062c\u0644\u0633\u0629 25 \u062f\u0642\u064a\u0642\u0629 \u0628\u0643\u0631\u0629 \u0627\u0644\u0635\u0628\u062d.';
+    else if (score < 40) line = '\u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u062e\u0641\u064a\u0641: ' + fmtDuration(minutes) + ' \u0628\u0633. \u062c\u0644\u0633\u0629 \u0648\u0627\u062d\u062f\u0629 \u0643\u0645\u0627\u0646 \u0643\u0627\u0646\u062a \u0647\u062a\u063a\u064a\u0651\u0631 \u0627\u0644\u0631\u0642\u0645.';
+    else if (score < 70) line = '\u0646\u0635 \u0627\u0644\u0637\u0631\u064a\u0642. \u062c\u0644\u0633\u0629 \u0623\u0648 \u062c\u0644\u0633\u064a\u0646 \u0628\u0643\u0631\u0629 \u0648\u0647\u062a\u0628\u0642\u0649 \u0639\u0644\u0649 \u0627\u0644\u0645\u0633\u0627\u0631.';
+    else if (score < 100) line = '\u0642\u0631\u064a\u0628 \u0645\u0646 \u0647\u062f\u0641\u0643\u060c \u0627\u0644\u0641\u0631\u0642 \u062c\u0644\u0633\u0629 \u0648\u0627\u062d\u062f\u0629.';
+    else line = '\u0647\u062f\u0641 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629 \u0627\u062a\u063a\u0637\u0649. \u0627\u0644\u0644\u064a \u0628\u064a\u0641\u0631\u0642 \u0625\u0646\u0643 \u062a\u0639\u064a\u062f\u0647\u0627 \u0628\u0643\u0631\u0629.';
+    if (minutes >= 60 && dreamShare < 34) line += ' \u0628\u0633 \u0623\u063a\u0644\u0628 \u0648\u0642\u062a\u0643 \u0631\u0627\u062d \u0639\u0644\u0649 \u0645\u0634\u0627\u0631\u064a\u0639 \u0645\u0634 \u0645\u0646 \u062d\u0644\u0645\u0643.';
+    return line;
+  }
+
+  function reviewToday() {
+    var key = todayKey();
+    var minutes = minutesOn(key);
+    var target = state.settings.dayGoalMin;
+    var dream = 0;
+    state.sessions.forEach(function (s) {
+      if (s.completed && dayKey(s.endedAt) === key && isDreamProject(sessionProject(s))) dream += s.minutes;
+    });
+    var share = minutes > 0 ? Math.round((dream / minutes) * 100) : 0;
+    var exits = exitsOn(key);
+    var score = target > 0 ? clamp(Math.round((minutes / target) * 100), 0, 100) : 0;
+    return {
+      key: key,
+      minutes: minutes,
+      targetMin: target,
+      score: score,
+      label: scoreLabel(score),
+      dreamMinutes: dream,
+      dreamShare: share,
+      sessions: sessionsOn(key).length,
+      exits: exits.length,
+      awaySeconds: exits.reduce(function (a, e) { return a + e.seconds; }, 0),
+      advice: reviewAdvice(score, minutes, share)
+    };
+  }
+
 
   function plantStage(min) {
     if (min >= 45) return 'big';
@@ -637,6 +930,7 @@
     state.active = {
       phase: 'focus',
       taskId: state.ui.taskId || null,
+      projectId: taskProjectId(state.ui.taskId),
       startedAt: now,
       endsAt: now + mins * 60000,
       plannedMin: mins,
@@ -694,6 +988,7 @@
       state.sessions.push({
         id: uid(),
         taskId: a.taskId || null,
+        projectId: a.projectId || taskProjectId(a.taskId),
         taskName: taskById(a.taskId) ? taskById(a.taskId).name : '',
         startedAt: a.startedAt,
         endedAt: Date.now(),
@@ -720,6 +1015,7 @@
       state.sessions.push({
         id: sid,
         taskId: a.taskId || null,
+        projectId: a.projectId || taskProjectId(a.taskId),
         taskName: t ? t.name : '',
         startedAt: a.startedAt,
         endedAt: Date.now(),
@@ -774,11 +1070,14 @@
     tasks: { title: 'المهام', sub: '' },
     garden: { title: 'الجنينة', sub: '' },
     stats: { title: 'أرقامي', sub: '' },
-    settings: { title: 'الإعدادات', sub: '' }
+    settings: { title: 'الإعدادات', sub: '' },
+    project: { title: 'المشروع', sub: '' },
+    review: { title: 'تقييم اليوم', sub: '' }
   };
 
   function setScreen(name, silent) {
     if (!SCREEN_META[name]) name = 'focus';
+    if (name === 'project' && !projectById(state.ui.projectId)) name = 'focus';
     state.ui.screen = name;
     save();
     $$('.screen').forEach(function (el) {
@@ -789,13 +1088,20 @@
       el.classList.toggle('on', on);
       el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    $('#screenTitle').textContent = SCREEN_META[name].title;
+    var head = SCREEN_META[name].title;
+    if (name === 'project') {
+      var pj = projectById(state.ui.projectId);
+      if (pj) head = pj.name;
+    }
+    $('#screenTitle').textContent = head;
     $('#screens').scrollTop = 0;
     if (name === 'focus') renderFocus();
     if (name === 'tasks') renderTasks();
     if (name === 'garden') renderGarden();
     if (name === 'stats') renderStats();
     if (name === 'settings') renderSettings();
+    if (name === 'project') renderProject();
+    if (name === 'review') renderReview();
     if (!silent) updateSub();
   }
 
@@ -815,6 +1121,15 @@
       sub = 'إجمالي ' + fmtDuration(totalMinutes());
     } else if (name === 'settings') {
       sub = 'جلسة ' + num(state.settings.sessionMin) + ' دقيقة · راحة ' + num(state.settings.breakMin) + ' د';
+    } else if (name === 'project') {
+      var pj = projectById(state.ui.projectId);
+      if (pj) {
+        var st = taskStats(pj.id);
+        sub = (st.total ? num(st.done) + ' من ' + countLabel(st.total, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة') : 'مفيش مهام') + ' · ' + (projectMinutes(pj.id) ? fmtDuration(projectMinutes(pj.id)) : 'مفيش ساعات');
+      }
+    } else if (name === 'review') {
+      var rv = reviewToday();
+      sub = num(rv.score) + ' من 100 · ' + fmtDuration(rv.minutes);
     }
     $('#screenSub').textContent = sub;
   }
@@ -825,6 +1140,8 @@
     renderGarden();
     renderStats();
     renderSettings();
+    renderProject();
+    renderReview();
     updateSub();
     applyTheme();
     syncSessionView();
@@ -947,7 +1264,7 @@
     goalCard.innerHTML =
       '<div class="goal-top"><span class="goal-label">هدف النهاردة</span><span class="goal-value">' + num(done) + ' من ' + num(goal) + ' جلسات</span></div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      (done >= goal ? '<div class="goal-done">وصلت لهدفك النهاردة 🌿</div>' : '<div class="goal-done muted">باقي ' + sessionsLabel(goal - done) + ' على الهدف</div>');
+      (done >= goal ? '<div class="goal-done">وصلت لهدفك النهاردة <span class="goal-leaf">' + LEAF_ICON + '</span></div>' : '<div class="goal-done muted">باقي ' + sessionsLabel(goal - done) + ' على الهدف</div>');
 
     /* today's sessions */
     var list = $('#todaySessions');
@@ -971,6 +1288,9 @@
       });
     }
 
+    renderQuote();
+    renderProjectsList();
+    renderReviewCard();
     updateTimerUI();
   }
 
@@ -1037,36 +1357,41 @@
       list.appendChild(emptyBlock('list', 'مفيش مهام لسه', 'اكتب أول حاجة عايز تخلصها، وبعدها ابدأ جلسة تركيز عليها.'));
       return;
     }
-    var sorted = state.tasks.slice().sort(function (a, b) {
-      if (a.done !== b.done) return a.done ? 1 : -1;
-      return b.createdAt - a.createdAt;
-    });
-    sorted.forEach(function (t) {
-      var row = document.createElement('div');
-      row.className = 'task' + (t.done ? ' done' : '');
-      var count = sessionsForTask(t.id);
-      row.innerHTML =
-        '<button class="check" type="button" aria-label="' + (t.done ? 'رجّع المهمة' : 'خلصت المهمة') + '">' +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button>' +
-        '<div class="task-body">' +
-        '<div class="task-name">' + esc(t.name) + '</div>' +
-        (t.note ? '<div class="task-note">' + esc(t.note) + '</div>' : '') +
-        '<div class="task-meta">' + (count ? '<span class="chip accent">' + num(count) + ' جلسة</span>' : '<span class="chip">لسه مفيش جلسات</span>') + '</div>' +
-        '</div>' +
-        '<button class="task-more" type="button" aria-label="خيارات المهمة">' +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button>';
-
-      $('.check', row).addEventListener('click', function () {
-        t.done = !t.done;
-        save();
-        renderTasks();
-        updateSub();
-        if (t.done) toast('خلصت «' + t.name + '»');
+    state.projects.forEach(function (p) {
+      var tops = topTasks(p.id);
+      var st = taskStats(p.id);
+      var head = document.createElement('div');
+      head.className = 'group-head';
+      head.innerHTML =
+        '<span class="group-emoji">' + iconSvg(p.icon) + '</span>' +
+        '<span class="group-name">' + esc(p.name) + '</span>' +
+        '<span class="group-note">' + (st.total ? num(st.done) + ' من ' + countLabel(st.total, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة') : 'مفيش مهام') + '</span>';
+      list.appendChild(head);
+      if (!tops.length) {
+        var note = document.createElement('p');
+        note.className = 'group-empty';
+        note.textContent = 'مفيش مهام في المشروع ده.';
+        list.appendChild(note);
+      }
+      tops.forEach(function (t) {
+        list.appendChild(taskRow(t, {}));
+        subTasks(t.id).forEach(function (s) { list.appendChild(taskRow(s, { sub: true })); });
       });
-      $('.task-more', row).addEventListener('click', function () { openTaskMenu(t); });
-      $('.task-name', row).addEventListener('click', function () { openTaskEditor(t); });
-      list.appendChild(row);
     });
+
+    var loose = state.tasks.filter(function (t) { return !t.projectId && !t.parentId; })
+      .sort(function (a, b) {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        return b.createdAt - a.createdAt;
+      });
+    if (loose.length) {
+      var head2 = document.createElement('div');
+      head2.className = 'group-head';
+      head2.innerHTML = '<span class="group-emoji">·</span><span class="group-name">من غير مشروع</span>' +
+        '<span class="group-note">' + num(loose.length) + '</span>';
+      list.appendChild(head2);
+      loose.forEach(function (t) { list.appendChild(taskRow(t, {})); });
+    }
   }
 
   function openTaskMenu(t) {
@@ -1100,13 +1425,36 @@
     });
   }
 
-  function openTaskEditor(task) {
+  function ensureProject() {
+    if (state.projects.length) return state.projects[0];
+    var p = { id: uid(), name: 'عام', icon: 'leaf', tone: 0, dream: false, createdAt: Date.now() };
+    state.projects.push(p);
+    return p;
+  }
+
+  function openTaskEditor(task, opts) {
+    opts = opts || {};
     var isNew = !task;
+    var hasKids = task ? subTasks(task.id).length > 0 : false;
+    if (isNew && !state.projects.length) ensureProject();
+    var projectId = task ? task.projectId : (opts.projectId || (state.projects[0] ? state.projects[0].id : null));
+    var parentId = task ? task.parentId : (opts.parentId || null);
+
+    var projOptions = state.projects.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (p.id === projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+
     var body =
       '<div class="field"><label for="taskName">اسم المهمة</label>' +
       '<input id="taskName" type="text" maxlength="120" placeholder="مثال: مراجعة الفصل التالت" value="' + (task ? esc(task.name) : '') + '"></div>' +
       '<div class="field"><label for="taskNote">ملاحظة (اختياري)</label>' +
-      '<textarea id="taskNote" maxlength="400" placeholder="أي تفاصيل تساعدك">' + (task ? esc(task.note) : '') + '</textarea></div>';
+      '<textarea id="taskNote" maxlength="400" placeholder="أي تفاصيل تساعدك">' + (task ? esc(task.note) : '') + '</textarea></div>' +
+      '<div class="field"><label for="taskProject">المشروع</label>' +
+      '<select id="taskProject">' + projOptions + '</select></div>' +
+      (hasKids
+        ? '<p class="card-note">المهمة دي تحتها خطوات، فمش هينفع تتحول لخطوة تحت مهمة تانية.</p>'
+        : '<div class="field"><label for="taskParent">تحت مهمة (اختياري)</label>' +
+          '<select id="taskParent"></select></div>');
 
     openSheet({
       title: isNew ? 'مهمة جديدة' : 'تعديل المهمة',
@@ -1117,14 +1465,18 @@
             var name = $('#taskName').value.trim();
             if (!name) { toast('اكتب اسم المهمة الأول'); return; }
             var note = $('#taskNote').value.trim();
+            var pid = $('#taskProject') ? ($('#taskProject').value || null) : null;
+            var par = $('#taskParent') ? ($('#taskParent').value || null) : null;
             if (isNew) {
-              var t = { id: uid(), name: name, note: note, done: false, createdAt: Date.now() };
+              var t = { id: uid(), name: name, note: note, done: false, projectId: pid, parentId: par, createdAt: Date.now() };
               state.tasks.push(t);
               if (!state.ui.taskId) state.ui.taskId = t.id;
               toast('اتضافت');
             } else {
               task.name = name;
               task.note = note;
+              task.projectId = pid;
+              if (!hasKids) task.parentId = par;
               toast('اتحفظت');
             }
             save();
@@ -1135,6 +1487,24 @@
         { label: 'إلغاء', kind: 'ghost' }
       ],
       onMount: function (root) {
+        var projSel = $('#taskProject', root);
+        var parentSel = $('#taskParent', root);
+
+        function fillParents() {
+          if (!parentSel) return;
+          var pid = projSel ? projSel.value : null;
+          var options = ['<option value="">مهمة رئيسية</option>'];
+          state.tasks.forEach(function (t) {
+            if (t.projectId !== pid || t.parentId) return;
+            if (task && t.id === task.id) return;
+            options.push('<option value="' + esc(t.id) + '"' + (parentId === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>');
+          });
+          parentSel.innerHTML = options.join('');
+          parentSel.value = parentId || '';
+        }
+
+        if (projSel) projSel.addEventListener('change', function () { parentId = null; fillParents(); });
+        fillParents();
         setTimeout(function () { var i = $('#taskName', root); if (i) i.focus(); }, 220);
       }
     });
@@ -1249,6 +1619,425 @@
     }
   }
 
+  /* ----- quote, projects and review on the home screen ----- */
+
+  function renderQuote() {
+    var host = $('#quoteCard');
+    if (!host) return;
+    var q = quoteOfDay();
+    host.innerHTML =
+      '<div class="quote-card">' +
+      '<div class="quote-top"><span class="quote-label">اقتباس النهاردة</span>' +
+      '<span class="quote-ico">' + LEAF_ICON + '</span></div>' +
+      '<p class="quote-text serif">' + esc(q.t) + '</p>' +
+      '<div class="quote-by">' + esc(q.a) + '</div>' +
+      '</div>';
+  }
+
+  function renderProjectsList() {
+    var host = $('#projectList');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!state.projects.length) {
+      host.appendChild(emptyBlock('folder', 'مفيش مشاريع لسه', 'المشروع بيلم المهام اللي ليها نفس الهدف، وتحته بتشوف ساعاته وتحليله لوحده.'));
+      return;
+    }
+    state.projects.forEach(function (p) {
+      var st = taskStats(p.id);
+      var mins = projectMinutes(p.id);
+      var pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'proj-card';
+      card.style.setProperty('--tone', toneOf(p.tone));
+      card.innerHTML =
+        '<span class="proj-emoji">' + iconSvg(p.icon) + '</span>' +
+        '<span class="proj-main">' +
+        '<span class="proj-name">' + esc(p.name) + (p.dream ? '<span class="dream-tag">حلم</span>' : '') + '</span>' +
+        '<span class="proj-meta">' + (st.total ? num(st.done) + ' من ' + countLabel(st.total, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة') : 'مفيش مهام') + ' · ' + (mins ? fmtDuration(mins) : 'مفيش ساعات') + '</span>' +
+        '<span class="proj-bar"><i style="width:' + pct + '%"></i></span>' +
+        '</span>' +
+        '<span class="proj-go" aria-hidden="true">‹</span>';
+      card.addEventListener('click', function () { openProject(p.id); });
+      host.appendChild(card);
+    });
+  }
+
+  function renderReviewCard() {
+    var host = $('#reviewCard');
+    if (!host) return;
+    host.innerHTML = '';
+    var r = reviewToday();
+    var evening = new Date().getHours() >= 17 || r.minutes >= r.targetMin;
+    if (!evening) return;
+    var card = document.createElement('div');
+    card.className = 'panel review-card';
+    card.innerHTML =
+      '<div class="score-head">' +
+      '<div><div class="score-title serif">تقييم النهاردة</div><div class="score-date">' + esc(r.label) + '</div></div>' +
+      '<div class="score-num"><b>' + num(r.score) + '</b><span>من 100</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + r.score + '%"></i></div>' +
+      '<div class="score-line"><span>' + fmtDuration(r.minutes) + ' تركيز</span><span>الهدف ' + hoursLabel(r.targetMin) + '</span></div>' +
+      '<p class="review-advice">' + esc(r.advice) + '</p>' +
+      '<button class="btn btn-ghost btn-block" type="button" id="reviewOpenBtn">افتح التقييم الكامل</button>';
+    host.appendChild(card);
+    $('#reviewOpenBtn', card).addEventListener('click', function () { setScreen('review'); });
+  }
+
+  /* ----- project screen ----- */
+
+  function openProject(id) {
+    state.ui.projectId = id;
+    save();
+    setScreen('project');
+  }
+
+  function statCell(label, value) {
+    return '<div class="stat"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' + value + '</div></div>';
+  }
+
+  function startFocusOn(taskId) {
+    if (state.active) { toast('في جلسة شغالة، اقفلها الأول'); return; }
+    var t = taskById(taskId);
+    if (!t) return;
+    if (t.done) { toast('المهمة دي متعلمة خلصت'); return; }
+    state.ui.taskId = t.id;
+    state.ui.projectId = t.projectId || state.ui.projectId;
+    save();
+    setScreen('focus');
+    startFocus();
+  }
+
+  function taskRow(t, opts) {
+    opts = opts || {};
+    var row = document.createElement('div');
+    row.className = 'task' + (t.done ? ' done' : '') + (opts.sub ? ' is-sub' : '');
+    var count = sessionsForTask(t.id);
+    var subs = subTasks(t.id);
+    var subDone = subs.filter(function (x) { return x.done; }).length;
+    var proj = projectById(t.projectId);
+    row.innerHTML =
+      '<button class="check" type="button" aria-label="' + (t.done ? 'رجّع المهمة' : 'خلصت المهمة') + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button>' +
+      '<div class="task-body">' +
+      '<div class="task-name">' + esc(t.name) + '</div>' +
+      (t.note ? '<div class="task-note">' + esc(t.note) + '</div>' : '') +
+      '<div class="task-meta">' +
+      (count ? '<span class="chip accent">' + fmtDuration(taskMinutes(t.id)) + '</span>' : '<span class="chip">لسه مفيش جلسات</span>') +
+      (subs.length ? '<span class="chip">' + num(subDone) + ' من ' + countLabel(subs.length, 'خطوة واحدة', 'خطوتين', 'خطوات', 'خطوة') + '</span>' : '') +
+      (opts.showProject && proj ? '<span class="chip">' + esc(proj.name) + '</span>' : '') +
+      '</div></div>' +
+      '<button class="task-play" type="button" aria-label="ابدأ جلسة على المهمة">' + PLAY_ICON + '</button>' +
+      '<button class="task-more" type="button" aria-label="خيارات المهمة">' + MORE_ICON + '</button>';
+
+    $('.check', row).addEventListener('click', function () {
+      t.done = !t.done;
+      save();
+      renderAll();
+      if (t.done) toast('خلصت «' + t.name + '»');
+    });
+    $('.task-play', row).addEventListener('click', function () { startFocusOn(t.id); });
+    $('.task-more', row).addEventListener('click', function () { openTaskMenu(t); });
+    $('.task-name', row).addEventListener('click', function () { openTaskEditor(t); });
+    return row;
+  }
+
+  function renderProject() {
+    var host = $('#projectView');
+    if (!host) return;
+    var p = projectById(state.ui.projectId);
+    if (!p) {
+      host.innerHTML = '<button class="back-chip" type="button" id="projBack">‹ المشاريع</button>';
+      host.appendChild(emptyBlock('folder', 'المشروع مش موجود', 'يمكن اتمسح. ارجع واختار مشروع تاني.'));
+      $('#projBack', host).addEventListener('click', function () { setScreen('focus'); });
+      return;
+    }
+    var st = taskStats(p.id);
+    var mins = projectMinutes(p.id);
+    var sessions = projectSessions(p.id).length;
+    var days = weekDays(function (s) { return sessionProject(s) === p.id; });
+    var weekMin = days.reduce(function (sum, d) { return sum + d.min; }, 0);
+    var allWeek = weekDays().reduce(function (sum, d) { return sum + d.min; }, 0);
+    var share = allWeek > 0 ? Math.round((weekMin / allWeek) * 100) : 0;
+
+    host.innerHTML =
+      '<button class="back-chip" type="button" id="projBack">‹ المشاريع</button>' +
+      '<div class="panel">' +
+      '<div class="proj-hero">' +
+      '<span class="proj-emoji" style="--tone:' + toneOf(p.tone) + '">' + iconSvg(p.icon) + '</span>' +
+      '<div class="hero-body">' +
+      '<div class="hero-name">' + esc(p.name) + '</div>' +
+      '<div class="hero-sub">' + (p.dream ? 'من مشاريع حلمك · ' : '') +
+      (st.total ? num(st.done) + ' من ' + countLabel(st.total, 'مهمة واحدة', 'مهمتين', 'مهام', 'مهمة') + ' خلصت' : 'لسه مفيش مهام') + '</div>' +
+      '</div>' +
+      '<button class="task-more" type="button" id="projMore" aria-label="خيارات المشروع">' + MORE_ICON + '</button>' +
+      '</div></div>' +
+      '<div class="stat-grid">' +
+      statCell('ساعات التركيز', fmtShort(mins)) +
+      statCell('الجلسات', num(sessions)) +
+      statCell('المهام اللي خلصت', num(st.done) + ' من ' + num(st.total)) +
+      statCell('من تركيز الأسبوع', num(share) + '%') +
+      '</div>' +
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">ساعاته آخر 7 أيام</h2>' +
+      '<span class="section-note">' + (weekMin ? fmtDuration(weekMin) : 'مفيش') + '</span></div>' +
+      '<div class="chart">' + weekChartHtml(days) + '</div>' +
+      '</div>' +
+      '<div class="section-head"><h2 class="serif">المهام</h2>' +
+      '<button class="section-link" type="button" id="projAddTask">مهمة جديدة</button></div>' +
+      '<div class="stack" id="projTaskList"></div>';
+
+    var list = $('#projTaskList', host);
+    var tops = topTasks(p.id);
+    if (!tops.length) {
+      list.appendChild(emptyBlock('list', 'مفيش مهام في المشروع ده', 'ضيف أول مهمة، وتحتها تقدر تضيف خطوات صغيرة.'));
+    }
+    tops.forEach(function (t) {
+      list.appendChild(taskRow(t, {}));
+      subTasks(t.id).forEach(function (s) { list.appendChild(taskRow(s, { sub: true })); });
+    });
+
+    $('#projBack', host).addEventListener('click', function () { setScreen('focus'); });
+    $('#projMore', host).addEventListener('click', function () { openProjectMenu(p); });
+    $('#projAddTask', host).addEventListener('click', function () { openTaskEditor(null, { projectId: p.id }); });
+  }
+
+  function openProjectMenu(p) {
+    var st = taskStats(p.id);
+    openSheet({
+      title: p.name,
+      body: '<p>' + (st.total
+        ? num(st.total) + ' مهمة في المشروع، و' + fmtDuration(projectMinutes(p.id)) + ' تركيز عليه.'
+        : 'لسه مفيش مهام ولا جلسات في المشروع.') + '</p>',
+      actions: [
+        { label: 'تعديل المشروع', kind: 'ghost', onClick: function () { setTimeout(function () { openProjectEditor(p); }, 60); } },
+        {
+          label: p.dream ? 'شيله من مشاريع حلمي' : 'علّمه كمشروع حلم', kind: 'ghost', onClick: function () {
+            p.dream = !p.dream;
+            save();
+            renderAll();
+            toast(p.dream ? 'بقى من مشاريع حلمك' : 'شيلته من مشاريع حلمك');
+          }
+        },
+        { label: 'مسح المشروع', kind: 'danger', onClick: function () { setTimeout(function () { confirmDeleteProject(p); }, 60); } },
+        { label: 'إلغاء', kind: 'ghost' }
+      ]
+    });
+  }
+
+  function confirmDeleteProject(p) {
+    var doomed = tasksInProject(p.id);
+    openSheet({
+      title: 'هتمسح «' + p.name + '»؟',
+      body: (doomed.length ? num(doomed.length) + ' مهمة هتتمسح معاه. ' : '') + 'الجلسات اللي سجلتها هتفضل في الجنينة وأرقامك.',
+      actions: [
+        {
+          label: 'امسح المشروع', kind: 'danger', onClick: function () {
+            var gone = {};
+            doomed.forEach(function (t) { gone[t.id] = true; });
+            state.projects = state.projects.filter(function (x) { return x.id !== p.id; });
+            state.tasks = state.tasks.filter(function (t) { return !gone[t.id]; });
+            if (state.ui.projectId === p.id) state.ui.projectId = null;
+            if (gone[state.ui.taskId]) state.ui.taskId = null;
+            save();
+            setScreen('focus');
+            renderAll();
+            toast('اتمسح');
+          }
+        },
+        { label: 'إلغاء', kind: 'ghost' }
+      ]
+    });
+  }
+
+  function openProjectEditor(project) {
+    var isNew = !project;
+    var draft = {
+      icon: project ? project.icon : ICON_ORDER[0],
+      tone: project ? project.tone : 0
+    };
+    var body =
+      '<div class="field"><label for="projName">اسم المشروع</label>' +
+      '<input id="projName" type="text" maxlength="60" placeholder="مثال: شغل المحاسبة" value="' + (project ? esc(project.name) : '') + '"></div>' +
+      '<div class="field"><label>الرمز</label><div class="emoji-pick" id="emojiPick">' +
+      ICON_ORDER.map(function (id) {
+        return '<button type="button" data-icon="' + id + '" class="' + (draft.icon === id ? 'on' : '') + '">' + iconSvg(id) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="field"><label>اللون</label><div class="tone-pick" id="tonePick">' +
+      Array.apply(null, Array(TONE_COUNT)).map(function (x, i) {
+        return '<button type="button" data-tone="' + i + '" class="' + (draft.tone === i ? 'on' : '') +
+          '" style="--tone:' + toneOf(i) + '" aria-label="لون ' + (i + 1) + '"></button>';
+      }).join('') + '</div></div>' +
+      '<div class="sheet-row"><div class="row-label"><b>من مشاريع حلمي</b>' +
+      '<span>بيتحسب في نسبة «أقرب لحلمي» في تقييم آخر اليوم</span></div>' +
+      '<label class="switch"><input type="checkbox" id="projDream"' + (project && project.dream ? ' checked' : '') +
+      ' aria-label="من مشاريع حلمي"><i></i></label></div>';
+
+    openSheet({
+      title: isNew ? 'مشروع جديد' : 'تعديل المشروع',
+      body: body,
+      actions: [
+        {
+          label: isNew ? 'ضيف المشروع' : 'احفظ التعديل', kind: 'primary', keepOpen: true, onClick: function () {
+            var name = $('#projName').value.trim();
+            if (!name) { toast('اكتب اسم المشروع'); return; }
+            var dream = $('#projDream').checked;
+            save();
+            closeSheet();
+            if (isNew) {
+              var p = {
+                id: uid(), name: name, icon: draft.icon, tone: draft.tone,
+                dream: dream, createdAt: Date.now()
+              };
+              state.projects.push(p);
+              state.ui.projectId = p.id;
+              save();
+              setScreen('project');
+              renderAll();
+              toast('المشروع اتضاف');
+              return;
+            }
+            project.name = name;
+            project.icon = draft.icon;
+            project.tone = draft.tone;
+            project.dream = dream;
+            save();
+            renderAll();
+            toast('اتحفظ');
+          }
+        },
+        { label: 'إلغاء', kind: 'ghost' }
+      ],
+      onMount: function (root) {
+        var ep = $('#emojiPick', root);
+        var tp = $('#tonePick', root);
+        if (ep) {
+          $$('button', ep).forEach(function (b) {
+            b.addEventListener('click', function () {
+              draft.icon = b.getAttribute('data-icon');
+              $$('button', ep).forEach(function (x) { x.classList.toggle('on', x === b); });
+            });
+          });
+        }
+        if (tp) {
+          $$('button', tp).forEach(function (b) {
+            b.addEventListener('click', function () {
+              draft.tone = parseInt(b.getAttribute('data-tone'), 10) || 0;
+              $$('button', tp).forEach(function (x) { x.classList.toggle('on', x === b); });
+            });
+          });
+        }
+        setTimeout(function () { var i = $('#projName', root); if (i) i.focus(); }, 220);
+      }
+    });
+  }
+
+  /* ----- daily review screen ----- */
+
+  function renderReview() {
+    var host = $('#reviewView');
+    if (!host) return;
+    var r = reviewToday();
+    var q = quoteOfDay();
+    var now = new Date();
+    var dreamNames = dreamProjects().map(function (p) { return p.name; });
+    var away = awayLabel(r.awaySeconds);
+    var rest = r.minutes - r.dreamMinutes;
+
+    var exitsPanel = '';
+    if (r.exits) {
+      exitsPanel = '<div class="panel warn-panel">' +
+        '<div class="card-head"><h2 class="serif">خرجت من التطبيق</h2>' +
+        '<span class="section-note">' + countLabel(r.exits, 'مرة واحدة', 'مرتين', 'مرات', 'مرة') + '</span></div>' +
+        '<p class="card-note" style="margin-bottom:0">مجموع ' + away + ' كنت بره التطبيق وأنت في جلسة تركيز. ' +
+        'الجلسة بتعدّ لوحدها، بس تركيزك مش بيعدّ. لو الشاشة بتقفل كتير، سيب التليفون جانبك وشاشته مفتوحة.</p>' +
+        '</div>';
+    }
+
+    host.innerHTML =
+      '<button class="back-chip" type="button" id="reviewBack">‹ التركيز</button>' +
+      '<div class="panel">' +
+      '<div class="score-head">' +
+      '<div><div class="score-title serif">تقييم النهاردة</div>' +
+      '<div class="score-date">' + esc(AR_DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + AR_MONTHS[now.getMonth()]) + '</div></div>' +
+      '<div class="score-num"><b>' + num(r.score) + '</b><span>من 100</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + r.score + '%"></i></div>' +
+      '<div class="score-line"><span>' + fmtDuration(r.minutes) + ' تركيز</span><span>الهدف ' + hoursLabel(r.targetMin) + '</span></div>' +
+      '<div class="score-label">' + esc(r.label) + '</div>' +
+      '<p class="review-advice">' + esc(r.advice) + '</p>' +
+      '</div>' +
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">أقرب لحلمك</h2>' +
+      '<span class="section-note">' + num(r.dreamShare) + '%</span></div>' +
+      '<div class="split-bar">' +
+      '<i class="dream" style="width:' + r.dreamShare + '%"></i>' +
+      '<i class="rest" style="width:' + (100 - r.dreamShare) + '%"></i>' +
+      '</div>' +
+      '<div class="split-legend">' +
+      '<span><i style="background:var(--sage)"></i>حلمك · ' + (r.dreamMinutes ? fmtDuration(r.dreamMinutes) : 'مفيش') + '</span>' +
+      '<span><i style="background:var(--ink-3)"></i>باقي الشغل · ' + (rest ? fmtDuration(rest) : 'مفيش') + '</span>' +
+      '</div>' +
+      '<p class="card-note" style="margin-top:12px;margin-bottom:0">' +
+      (dreamNames.length ? 'مشاريع حلمك: ' + esc(dreamNames.join(' · '))
+        : 'لسه مفيش مشروع متعلّم كحلم. علّم مشروع من شاشة المشروع وهيتحسب هنا.') +
+      '</p>' +
+      '</div>' +
+      exitsPanel +
+      '<div class="quote-card">' +
+      '<div class="quote-top"><span class="quote-label">اقتباس النهاردة</span>' +
+      '<span class="quote-ico">' + LEAF_ICON + '</span></div>' +
+      '<p class="quote-text serif">' + esc(q.t) + '</p>' +
+      '<div class="quote-by">' + esc(q.a) + '</div>' +
+      '</div>' +
+      '<p class="footnote">هدف التركيز اليومي ' + hoursLabel(r.targetMin) + '، وتقدر تغيّره من الإعدادات.</p>';
+
+    $('#reviewBack', host).addEventListener('click', function () { setScreen('focus'); });
+  }
+
+  /* ----- leaving the app in the middle of a session ----- */
+
+  var EXIT_MS = 60000;
+  var hiddenAt = null;
+  var hiddenInFocus = false;
+
+  function awayLabel(secs) {
+    if (secs < 60) return 'أقل من دقيقة';
+    var m = Math.round(secs / 60);
+    if (m === 1) return 'دقيقة واحدة';
+    if (m === 2) return 'دقيقتين';
+    return fmtDuration(m);
+  }
+
+  function showExitLine(secs) {
+    var line = 'قفلت الشاشة ' + awayLabel(secs) + ' وأنت في جلسة تركيز. الجلسة بتعدّ لوحدها، بس تركيزك لأ.';
+    var el = sessionNode('sessionWarn');
+    var inView = inFocusSession() && sessionNode('sessionView') && !sessionNode('sessionView').hidden;
+    if (el && inView) {
+      el.textContent = line;
+      el.hidden = false;
+      el.classList.add('on');
+      clearTimeout(el.exitTimer);
+      el.exitTimer = setTimeout(function () {
+        el.classList.remove('on');
+        setTimeout(function () { el.hidden = true; }, 300);
+      }, 9000);
+      return;
+    }
+    toast(line);
+  }
+
+  function logExit(awayMs) {
+    var secs = clamp(Math.round(awayMs / 1000), 1, 86400);
+    state.exits.push({ id: uid(), at: Date.now(), seconds: secs });
+    if (state.exits.length > 400) state.exits = state.exits.slice(-400);
+    save();
+    showExitLine(secs);
+    renderReviewCard();
+    renderReview();
+  }
+
   /* ----- settings ----- */
 
   var ROW_DEFS = [
@@ -1256,7 +2045,8 @@
     { key: 'breakMin', label: 'طول الراحة', hint: 'الوقت اللي بترتاح فيه بين الجلسات', min: 1, max: 30, step: 1, unit: 'د' },
     { key: 'autoBreak', label: 'ابدأ الراحة أوتوماتيك', hint: 'أول ما الجلسة تخلص', toggle: true },
     { key: 'sound', label: 'الصوت', hint: 'نغمة لما الجلسة أو الراحة تخلص', toggle: true },
-    { key: 'dailyGoal', label: 'هدفك اليومي', hint: 'عدد الجلسات في اليوم', min: 1, max: 12, step: 1, unit: 'جلسة' }
+    { key: 'dailyGoal', label: 'هدفك اليومي', hint: 'عدد الجلسات في اليوم', min: 1, max: 12, step: 1, unit: 'جلسة' },
+    { key: 'dayGoalMin', label: 'هدف التركيز اليومي', hint: 'الساعات اللي بيتحاسب عليها تقييم آخر اليوم', min: 60, max: 720, step: 60, unit: 'س', hours: true }
   ];
 
   function renderSettings() {
@@ -1279,7 +2069,7 @@
           '<div class="row-label"><b>' + esc(def.label) + '</b><span>' + esc(def.hint) + '</span></div>' +
           '<div class="stepper">' +
           '<button type="button" data-step="-1" aria-label="أقل">−</button>' +
-          '<output>' + num(value) + ' ' + esc(def.unit) + '</output>' +
+          '<output>' + (def.hours ? hoursLabel(value) : num(value) + ' ' + esc(def.unit)) + '</output>' +
           '<button type="button" data-step="1" aria-label="أكتر">+</button>' +
           '</div>';
         $$('button', holder).forEach(function (b) {
@@ -1292,6 +2082,7 @@
             updateSub();
             if (def.key === 'sessionMin' && !state.active) updateTimerUI();
             if (def.key === 'dailyGoal') renderFocus();
+            if (def.key === 'dayGoalMin') { renderFocus(); renderReview(); }
           });
         });
       }
@@ -1334,7 +2125,8 @@
       plant: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10M12 12c-3.5 0-6-2.3-6-6 3.6 0 6 2.2 6 6zM12 14c3.6 0 6-2.3 6-6-3.6 0-6 2.2-6 6zM8 21h8"/></svg>',
       clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="8"/><path d="M12 8.5v4l3 1.8M9 2.5h6"/></svg>',
       list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l2 2 3.5-4M4 15l2 2 3.5-4M13 7h7M13 16h7"/></svg>',
-      chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>'
+      chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>',
+      folder: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h6l1.8 2.4h9.2v9.6H3.5z"/><path d="M3.5 7.5V5.4h5.2"/></svg>'
     }[kind] || '';
     var wrap = document.createElement('div');
     wrap.className = 'empty';
@@ -1349,11 +2141,13 @@
   function exportData() {
     var payload = {
       app: 'focus-garden',
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       settings: state.settings,
+      projects: state.projects,
       tasks: state.tasks,
       sessions: state.sessions,
+      exits: state.exits,
       active: state.active
     };
     var text = JSON.stringify(payload, null, 2);
@@ -1424,6 +2218,12 @@
 
     $('#addTaskBtn').addEventListener('click', function () { openTaskEditor(null); });
 
+    var addProj = $('#addProjectBtn');
+    if (addProj) addProj.addEventListener('click', function () { openProjectEditor(null); });
+
+    var openRev = $('#openReviewBtn');
+    if (openRev) openRev.addEventListener('click', function () { setScreen('review'); });
+
     $('#themeQuick').addEventListener('click', function () {
       var order = ['system', 'light', 'dark'];
       var labels = { system: 'تلقائي', light: 'فاتح', dark: 'غامق' };
@@ -1467,11 +2267,19 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetState.open) closeSheet(); });
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) {
-        var a = state.active;
-        if (a && !a.pausedAt && a.endsAt <= Date.now()) { stopTick(); finishActive(); }
-        else { updateTimerUI(); if (state.active) startTick(); }
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        hiddenInFocus = inFocusSession();
+        return;
       }
+      var away = hiddenAt ? Date.now() - hiddenAt : 0;
+      var wasFocus = hiddenInFocus;
+      hiddenAt = null;
+      hiddenInFocus = false;
+      var a = state.active;
+      if (a && !a.pausedAt && a.endsAt <= Date.now()) { stopTick(); finishActive(); }
+      else { updateTimerUI(); if (state.active) startTick(); }
+      if (wasFocus && away >= EXIT_MS) logExit(away);
     });
 
     if (mqDark && mqDark.addEventListener) {
