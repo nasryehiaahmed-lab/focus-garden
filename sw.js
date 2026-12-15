@@ -1,5 +1,5 @@
-/* جنينة التركيز — service worker (v3.1, fullscreen shell) */
-const CACHE = 'focus-garden-v3-cache-10';
+/* جنينة التركيز — service worker (v4, projects + review) */
+const CACHE = 'focus-garden-v4-cache-11';
 const SHELL = [
   './',
   'index.html',
