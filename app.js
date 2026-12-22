@@ -120,7 +120,8 @@
       tasks: [],
       sessions: [],
       exits: [],
-      active: null
+      active: null,
+      dream: { text: '', setAt: null, stages: [], pledge: 0, letter: '', letterAt: null, letterHiddenOn: null }
     };
   }
 
@@ -131,7 +132,7 @@
       if (isFinite(raw.breakMin)) out.breakMin = clamp(Math.round(raw.breakMin), 1, 30);
       if (typeof raw.autoBreak === 'boolean') out.autoBreak = raw.autoBreak;
       if (typeof raw.sound === 'boolean') out.sound = raw.sound;
-      if (raw.themeName === 'forest' || raw.themeName === 'night' || raw.themeName === 'sand' || raw.themeName === 'bloom' || raw.themeName === 'black') out.themeName = raw.themeName;
+      if (raw.themeName === 'forest' || raw.themeName === 'night' || raw.themeName === 'sand' || raw.themeName === 'bloom' || raw.themeName === 'black' || raw.themeName === 'qalam' || raw.themeName === 'daftar' || raw.themeName === 'bahr' || raw.themeName === 'nujum' || raw.themeName === 'matte') out.themeName = raw.themeName;
       if (raw.themeMode === 'light' || raw.themeMode === 'dark' || raw.themeMode === 'system') out.themeMode = raw.themeMode;
       if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') out.themeMode = raw.theme;
       if (isFinite(raw.dailyGoal)) out.dailyGoal = clamp(Math.round(raw.dailyGoal), 1, 12);
@@ -190,7 +191,10 @@
       startedAt: isFinite(s.startedAt) ? s.startedAt : s.endedAt,
       endedAt: s.endedAt,
       minutes: isFinite(s.minutes) ? clamp(Math.round(s.minutes), 0, 600) : 0,
-      completed: !!s.completed
+      completed: !!s.completed,
+      reason: (s.reason && typeof s.reason === 'object' && s.reason.id)
+        ? { id: String(s.reason.id).slice(0, 20), label: String(s.reason.label || '').slice(0, 60) }
+        : null
     };
   }
 
@@ -221,6 +225,30 @@
     if (Array.isArray(raw.sessions)) s.sessions = raw.sessions.map(normSession).filter(Boolean);
     if (Array.isArray(raw.exits)) s.exits = raw.exits.map(normExit).filter(Boolean).slice(-400);
     s.active = normActive(raw.active);
+    if (raw.dream && typeof raw.dream === 'object') {
+      var dr = raw.dream;
+      var stages = [];
+      if (Array.isArray(dr.stages)) {
+        stages = dr.stages.filter(function (st) {
+          return st && typeof st === 'object' && String(st.title || '').trim();
+        }).map(function (st) {
+          return {
+            id: typeof st.id === 'string' && st.id ? st.id : uid(),
+            title: String(st.title).trim().slice(0, 60),
+            hours: isFinite(st.hours) ? clamp(Math.round(st.hours), 1, 500) : 10
+          };
+        }).slice(0, 12);
+      }
+      s.dream = {
+        text: String(dr.text == null ? '' : dr.text).slice(0, 280),
+        setAt: isFinite(dr.setAt) ? dr.setAt : null,
+        stages: stages,
+        pledge: isFinite(dr.pledge) ? clamp(Math.round(dr.pledge), 0, 60) : 0,
+        letter: String(dr.letter == null ? '' : dr.letter).slice(0, 400),
+        letterAt: isFinite(dr.letterAt) ? dr.letterAt : null,
+        letterHiddenOn: typeof dr.letterHiddenOn === 'string' ? dr.letterHiddenOn : null
+      };
+    }
 
     /* a task keeps a project that still exists, and at most one level of sub-tasks */
     var known = {};
@@ -276,6 +304,7 @@
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full or blocked */ }
+    syncNative();
   }
 
   var state = load();
@@ -775,7 +804,12 @@
     { id: 'night', name: 'ليل', light: '#bfcbdc', dark: '#081221', dot1: '#24406b', dot2: '#94b2d8' },
     { id: 'sand', name: 'رمل', light: '#d6c7af', dark: '#1a120b', dot1: '#7a5a33', dot2: '#cfae7f' },
     { id: 'bloom', name: 'زهر', light: '#d5c4cf', dark: '#190f17', dot1: '#5b3350', dot2: '#c99dba' },
-    { id: 'black', name: 'أسود', light: '#d6d6d6', dark: '#000000', dot1: '#262626', dot2: '#ededed' }
+    { id: 'black', name: 'أسود', light: '#d6d6d6', dark: '#000000', dot1: '#262626', dot2: '#ededed' },
+    { id: 'qalam', name: 'قلم الحسابات', light: '#e4d0c2', dark: '#12060b', dot1: '#6d1f35', dot2: '#dcb56d' },
+    { id: 'daftar', name: 'دفتر', light: '#e7dcc4', dark: '#17140f', dot1: '#6b4a24', dot2: '#e6d3a8' },
+    { id: 'bahr', name: 'بحر', light: '#c6dcea', dark: '#04121f', dot1: '#14587f', dot2: '#8ecbff' },
+    { id: 'nujum', name: 'ليل نجوم', light: '#d6daea', dark: '#000000', dot1: '#2a3566', dot2: '#dfe6ff' },
+    { id: 'matte', name: 'مات', light: '#e0e0e0', dark: '#121212', dot1: '#3a3a3a', dot2: '#d8d8d8' }
   ];
 
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -985,8 +1019,9 @@
   function abandonActive() {
     var a = state.active;
     if (!a) return;
+    var abandoned = null;
     if (a.phase === 'focus') {
-      state.sessions.push({
+      abandoned = {
         id: uid(),
         taskId: a.taskId || null,
         projectId: a.projectId || taskProjectId(a.taskId),
@@ -995,15 +1030,19 @@
         endedAt: Date.now(),
         minutes: 0,
         completed: false
-      });
+      };
+      state.sessions.push(abandoned);
     }
     state.active = null;
     save();
     stopTick();
     exitImmersive();
     renderAll();
-    if (a.phase === 'focus') toast('الشتلة ضاعت، بس الجنينة مستنياك');
-    else toast('قفلت الراحة');
+    if (a.phase === 'focus') {
+      setTimeout(function () { askReason(abandoned); }, 260);
+    } else {
+      toast('قفلت الراحة');
+    }
   }
 
   function finishActive() {
@@ -1073,7 +1112,9 @@
     stats: { title: 'أرقامي', sub: '' },
     settings: { title: 'الإعدادات', sub: '' },
     project: { title: 'المشروع', sub: '' },
-    review: { title: 'تقييم اليوم', sub: '' }
+    review: { title: 'تقييم اليوم', sub: '' },
+    dream: { title: 'حلمي', sub: '' },
+    week: { title: 'تقرير الأسبوع', sub: '' }
   };
 
   function setScreen(name, silent) {
@@ -1102,6 +1143,8 @@
     if (name === 'stats') renderStats();
     if (name === 'settings') renderSettings();
     if (name === 'project') renderProject();
+    if (name === 'dream') renderDream();
+    if (name === 'week') renderWeek();
     if (name === 'review') renderReview();
     if (!silent) updateSub();
   }
@@ -1143,9 +1186,527 @@
     renderSettings();
     renderProject();
     renderReview();
+    renderDream();
+    renderLetterCard();
+    renderWeek();
     updateSub();
+    syncNative();
     applyTheme();
     syncSessionView();
+  }
+
+
+  /* ---------------------------------------------------------------- dream */
+
+  /* the week starts on Saturday, so the weekly report lands on Sunday morning
+     with a full week behind it */
+  function weekStartTs(ts) {
+    var d = new Date(ts);
+    var back = (d.getDay() + 1) % 7;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime();
+  }
+
+  function weekTargetMin() {
+    return Math.max(1, state.settings.dayGoalMin) * 7;
+  }
+
+  function weekSeries(count) {
+    var out = [];
+    var thisWeek = weekStartTs(Date.now());
+    for (var i = count - 1; i >= 0; i--) {
+      var start = thisWeek - i * 7 * DAY_MS;
+      var end = start + 7 * DAY_MS;
+      var min = 0;
+      var dreamMin = 0;
+      state.sessions.forEach(function (s) {
+        if (!s.completed || s.endedAt < start || s.endedAt >= end) return;
+        min += s.minutes;
+        if (isDreamProject(sessionProject(s))) dreamMin += s.minutes;
+      });
+      out.push({ start: start, min: min, dreamMin: dreamMin, current: i === 0 });
+    }
+    return out;
+  }
+
+  function weekReport() {
+    var start = weekStartTs(Date.now());
+    var end = start + 7 * DAY_MS;
+    var days = {};
+    var dayTs = {};
+    var byProject = {};
+    var total = 0;
+    state.sessions.forEach(function (s) {
+      if (!s.completed || s.endedAt < start || s.endedAt >= end) return;
+      total += s.minutes;
+      var k = dayKey(s.endedAt);
+      days[k] = (days[k] || 0) + s.minutes;
+      dayTs[k] = s.endedAt;
+      var pid = sessionProject(s) || 'none';
+      byProject[pid] = (byProject[pid] || 0) + s.minutes;
+    });
+    var bestKey = null;
+    var bestMin = 0;
+    Object.keys(days).forEach(function (k) {
+      if (days[k] > bestMin) { bestMin = days[k]; bestKey = k; }
+    });
+    var topPid = null;
+    var topMin = 0;
+    Object.keys(byProject).forEach(function (k) {
+      if (byProject[k] > topMin) { topMin = byProject[k]; topPid = k; }
+    });
+    var topName = 'من غير مشروع';
+    if (topPid && topPid !== 'none' && projectById(topPid)) topName = projectById(topPid).name;
+    var target = weekTargetMin();
+    var pct = clamp(Math.round((total / target) * 100), 0, 100);
+    var bestLabel = bestKey ? AR_DAYS[new Date(dayTs[bestKey]).getDay()] : '—';
+    var advice;
+    if (total === 0) advice = 'الأسبوع ده مفيهوش جلسات. جلسة واحدة كل يوم كفاية تبدأ.';
+    else if (pct >= 100) advice = 'ده أسبوع قوي، عدّيت هدفك. كمّل بنفس الإيقاع.';
+    else if (pct >= 70) advice = 'قريب من هدف الأسبوع، ناقصك شوية تركيز بسيطة.';
+    else if (pct >= 40) advice = 'بداية كويسة، زوّد جلسة كل يوم وهتوصل.';
+    else advice = 'الأسبوع كان هادي. جلسة واحدة في اليوم بتفرق مع الوقت.';
+    var notifyText = 'الأسبوع ده: ' + fmtDuration(total) + ' تركيز. أحسن يوم: ' + bestLabel +
+      ' (' + fmtDuration(bestMin) + '). أكتر مشروع: ' + topName + '. ' + advice;
+    return {
+      total: total,
+      bestLabel: bestLabel,
+      bestMin: bestMin,
+      topName: topName,
+      pct: pct,
+      advice: advice,
+      notifyText: notifyText
+    };
+  }
+
+  function dreamDateLabel(ts) {
+    var d = new Date(ts);
+    return num(d.getDate()) + '/' + num(d.getMonth() + 1) + '/' + num(d.getFullYear());
+  }
+
+  var REASONS = [
+    { id: 'phone', label: 'الموبايل' },
+    { id: 'tired', label: 'تعب' },
+    { id: 'people', label: 'حد كلمني' },
+    { id: 'unclear', label: 'مش واضح أبدأ منين' },
+    { id: 'bored', label: 'ملل' },
+    { id: 'other', label: 'سبب تاني' }
+  ];
+
+  function reasonLabel(id) {
+    for (var i = 0; i < REASONS.length; i++) if (REASONS[i].id === id) return REASONS[i].label;
+    return 'سبب تاني';
+  }
+
+  function askReason(session) {
+    openSheet({
+      title: 'الشتلة ضاعت — إيه السبب؟',
+      body: '<p class="card-note">اختار السبب بضغطة، وبعد فترة جروف هيوريك أكتر حاجة بتقطعك.</p>' +
+        '<div class="reason-grid">' + REASONS.map(function (r) {
+          return '<button class="chip reason-chip" type="button" data-reason="' + r.id + '">' + esc(r.label) + '</button>';
+        }).join('') + '</div>',
+      actions: [{ label: 'من غير سبب', kind: 'ghost' }],
+      onMount: function (host) {
+        $$('.reason-chip', host).forEach(function (b) {
+          b.addEventListener('click', function () {
+            var id = b.getAttribute('data-reason');
+            if (id === 'other') {
+              closeSheet();
+              askOtherReason(session);
+              return;
+            }
+            setReason(session, id, reasonLabel(id));
+            closeSheet();
+          });
+        });
+      }
+    });
+  }
+
+  function askOtherReason(session) {
+    openSheet({
+      title: 'اكتب السبب',
+      body: '<input class="dream-input" id="reasonInput" type="text" maxlength="60" placeholder="مثال: مكالمة شغل">',
+      actions: [
+        {
+          label: 'احفظ', kind: 'primary', onClick: function () {
+            var el = $('#reasonInput');
+            var v = el ? String(el.value || '').trim() : '';
+            setReason(session, 'other', v || 'سبب تاني');
+          }
+        },
+        { label: 'إلغاء', kind: 'ghost' }
+      ]
+    });
+  }
+
+  function setReason(session, id, label) {
+    if (!session) return;
+    session.reason = { id: id, label: label };
+    save();
+    renderStats();
+    toast('اتسجل: ' + label);
+  }
+
+  function reasonStats(days) {
+    var since = Date.now() - (days || 30) * DAY_MS;
+    var map = {};
+    var total = 0;
+    state.sessions.forEach(function (s) {
+      if (s.completed || !s.reason || s.endedAt < since) return;
+      var k = s.reason.label || 'سبب تاني';
+      map[k] = (map[k] || 0) + 1;
+      total += 1;
+    });
+    var best = null;
+    var bestN = 0;
+    Object.keys(map).forEach(function (k) {
+      if (map[k] > bestN) { bestN = map[k]; best = k; }
+    });
+    return { top: best, count: bestN, total: total };
+  }
+
+  function monthMinutes(offset) {
+    var d = new Date();
+    var start = new Date(d.getFullYear(), d.getMonth() + offset, 1).getTime();
+    var end = new Date(d.getFullYear(), d.getMonth() + offset + 1, 1).getTime();
+    var total = 0;
+    state.sessions.forEach(function (s) {
+      if (s.completed && s.endedAt >= start && s.endedAt < end) total += s.minutes;
+    });
+    return total;
+  }
+
+  function dreamMinutes() {
+    var since = state.dream && state.dream.setAt ? state.dream.setAt : 0;
+    var total = 0;
+    state.sessions.forEach(function (s) {
+      if (s.completed && s.endedAt >= since) total += s.minutes;
+    });
+    return total;
+  }
+
+  function dreamStages() {
+    return (state.dream && state.dream.stages) || [];
+  }
+
+  function currentStage() {
+    var stages = dreamStages();
+    var done = dreamMinutes();
+    var acc = 0;
+    for (var i = 0; i < stages.length; i++) {
+      var target = stages[i].hours * 60;
+      if (done < acc + target) {
+        return { index: i, stage: stages[i], doneInStage: Math.max(0, done - acc), target: target };
+      }
+      acc += target;
+    }
+    return { index: -1, stage: null, doneInStage: 0, target: 0 };
+  }
+
+  function saveDreamPatch(patch) {
+    var d = state.dream || { text: '', setAt: null, stages: [], pledge: 0, letter: '', letterAt: null };
+    Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+    state.dream = d;
+    save();
+    renderDream();
+    renderLetterCard();
+  }
+
+  function renderDream() {
+    var host = $('#dreamView');
+    if (!host) return;
+    var d = state.dream || { text: '', setAt: null, stages: [], pledge: 0, letter: '', letterAt: null };
+    var parts = [];
+
+    /* --- the dream itself --- */
+    if (!d.text) {
+      parts.push(
+        '<div class="panel">' +
+        '<div class="card-head"><h2 class="serif">حلمي</h2></div>' +
+        '<p class="card-note">اكتب حلمك في جملة واحدة، وقسّمه مراحل بعدها. جروف هيحسب كل ساعة تركيز بتقرّبك منه.</p>' +
+        '<textarea class="dream-input" id="dreamInput" rows="3" maxlength="280" placeholder="مثال: أبقى محاسب قانوني وعندي مكتبي"></textarea>' +
+        '<button class="btn btn-primary btn-block" id="dreamSave" type="button">احفظ حلمي</button>' +
+        '</div>'
+      );
+      host.innerHTML = parts.join('');
+      var saveBtn = $('#dreamSave');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+          var v = ($('#dreamInput').value || '').trim();
+          if (!v) { toast('اكتب حلمك الأول'); return; }
+          saveDreamPatch({ text: v.slice(0, 280), setAt: Date.now() });
+          toast('اتحفظ حلمك');
+        });
+      }
+      return;
+    }
+
+    parts.push(
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">حلمي</h2><span class="section-note">' +
+      (d.setAt ? 'من ' + dreamDateLabel(d.setAt) : '') + '</span></div>' +
+      '<p class="dream-text">«' + esc(d.text) + '»</p>' +
+      '<div class="score-line"><span>' + fmtDuration(dreamMinutes()) + ' تركيز من يوم ما كتبته</span>' +
+      '<button class="btn btn-ghost btn-sm" id="dreamEdit" type="button">غيّر الحلم</button></div>' +
+      '</div>'
+    );
+
+    /* --- the plan --- */
+    var stages = dreamStages();
+    var cur = currentStage();
+    var stagesHtml = '';
+    if (stages.length) {
+      var before = 0;
+      var doneAll = dreamMinutes();
+      stagesHtml = stages.map(function (st, i) {
+        var stageMin = st.hours * 60;
+        var doneMin = clamp(doneAll - before, 0, stageMin);
+        var pct = stageMin > 0 ? clamp(Math.round((doneMin / stageMin) * 100), 0, 100) : 0;
+        var isNow = i === cur.index;
+        before += stageMin;
+        return '<div class="stage' + (isNow ? ' now' : '') + (doneMin >= stageMin ? ' done' : '') + '">' +
+          '<div class="stage-head"><b>' + num(i + 1) + '. ' + esc(st.title) + '</b><span>' + hoursLabel(stageMin) + '</span></div>' +
+          '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="stage-foot"><span>' + fmtDuration(doneMin) + ' من ' + fmtDuration(stageMin) + '</span>' +
+          '<button class="stage-del" type="button" data-del="' + st.id + '" aria-label="امسح المرحلة">×</button></div>' +
+          '</div>';
+      }).join('');
+    }
+    var stageNow = cur.stage
+      ? 'انت في المرحلة ' + num(cur.index + 1) + '، فاضلك ' + fmtDuration(Math.max(0, cur.target - cur.doneInStage))
+      : (stages.length ? 'خلصت كل المراحل ✔' : 'لسه مفيش مراحل');
+    parts.push(
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">خطة الحلم</h2><span class="section-note">' + esc(stageNow) + '</span></div>' +
+      '<div class="stages">' + (stagesHtml || '<p class="card-note">قسّم حلمك لمراحل، وكل مرحلة ليها عدد ساعات. أول مرحلة ابقى اسمها «أول خطوة».</p>') + '</div>' +
+      '<button class="btn btn-ghost btn-block" id="dreamAddStage" type="button">أضف مرحلة</button>' +
+      '</div>'
+    );
+
+    /* --- proximity this week --- */
+    var weeks = weekSeries(8);
+    var wk = weeks[weeks.length - 1];
+    var target = weekTargetMin();
+    var pct = clamp(Math.round((wk.min / target) * 100), 0, 100);
+    parts.push(
+      '<div class="panel">' +
+      '<div class="score-head">' +
+      '<div><div class="score-title serif">قربك من حلمك</div><div class="score-date">الأسبوع الحالي</div></div>' +
+      '<div class="score-num"><b>' + num(pct) + '</b><span>%</span></div>' +
+      '</div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="score-line"><span>' + fmtDuration(wk.min) + ' تركيز</span><span>هدف الأسبوع ' + hoursLabel(target) + '</span></div>' +
+      '<p class="review-advice">' + esc(weekReport().advice) + '</p>' +
+      '<div class="chart chart-weeks" id="dreamChart"></div>' +
+      '</div>'
+    );
+
+    /* --- weekly pledge --- */
+    var pledge = d.pledge || 0;
+    var pledgeLine = pledge > 0
+      ? 'وعدت بـ' + hoursLabel(pledge * 60) + ' الأسبوع ده، وعملت ' + fmtDuration(wk.min) + '.'
+      : 'اختار ساعات الأسبوع اللي توعد بيها نفسك، وجروف هيقيسك عليها كل أحد.';
+    parts.push(
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">تعهّد الأسبوع</h2><span class="section-note">' +
+      (pledge > 0 ? (wk.min >= pledge * 60 ? 'وفيت ✔' : 'ناقص') : '') + '</span></div>' +
+      '<p class="card-note">' + esc(pledgeLine) + '</p>' +
+      '<div class="chip-row" id="pledgeChips">' +
+      [4, 6, 8, 10, 12, 15].map(function (hh) {
+        return '<button class="chip' + (pledge === hh ? ' on' : '') + '" type="button" data-pledge="' + hh + '">' + num(hh) + ' ساعات</button>';
+      }).join('') +
+      '</div>' +
+      '</div>'
+    );
+
+    /* --- letter to self --- */
+    parts.push(
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">رسالة من نفسك</h2><span class="section-note">' +
+      (d.letter ? 'بتظهر في اليوم الضعيف' : '') + '</span></div>' +
+      (d.letter
+        ? '<p class="dream-text letter">«' + esc(d.letter) + '»</p><button class="btn btn-ghost btn-block" id="letterEdit" type="button">غيّر الرسالة</button>'
+        : '<p class="card-note">اكتب رسالة لنفسك في يوم انت متحمس. جروف هيوريهالك في يوم ضعيف أو لما تقطع جلسة.</p>' +
+          '<textarea class="dream-input" id="letterInput" rows="3" maxlength="400" placeholder="مثال: افتكر انت بدأت ليه، والـ25 دقيقة مش حاجة."></textarea>' +
+          '<button class="btn btn-primary btn-block" id="letterSave" type="button">احفظ الرسالة</button>') +
+      '</div>'
+    );
+
+    host.innerHTML = parts.join('');
+
+    /* --- wiring --- */
+    var chart = $('#dreamChart');
+    if (chart) {
+      chart.innerHTML = weekChartHtml(weeks.map(function (w) {
+        return {
+          label: num(new Date(w.start).getDate()) + '/' + num(new Date(w.start).getMonth() + 1),
+          min: w.min,
+          today: w.current
+        };
+      }));
+    }
+    $('#dreamEdit').addEventListener('click', function () {
+      saveDreamPatch({ text: '' });
+    });
+    $$('#pledgeChips .chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = parseInt(b.getAttribute('data-pledge'), 10) || 0;
+        saveDreamPatch({ pledge: v });
+        toast('وعدت بـ' + num(v) + ' ساعات في الأسبوع');
+      });
+    });
+    var addStage = $('#dreamAddStage');
+    if (addStage) {
+      addStage.addEventListener('click', function () {
+        openSheet({
+          title: 'مرحلة جديدة',
+          body: '<input class="dream-input" id="stageTitle" type="text" maxlength="60" placeholder="اسم المرحلة، مثال: أول عميل">' +
+            '<input class="dream-input" id="stageHours" type="number" min="1" max="500" placeholder="عدد الساعات، مثال: 20">',
+          actions: [
+            {
+              label: 'أضف', kind: 'primary', onClick: function () {
+                var t = ($('#stageTitle') ? $('#stageTitle').value : '').trim();
+                var hh = parseInt($('#stageHours') ? $('#stageHours').value : '0', 10);
+                if (!t || !isFinite(hh) || hh <= 0) { toast('اكتب اسم المرحلة وعدد الساعات'); return; }
+                var list = dreamStages().slice();
+                list.push({ id: uid(), title: t.slice(0, 60), hours: clamp(hh, 1, 500) });
+                saveDreamPatch({ stages: list });
+                toast('اتضافت المرحلة');
+              }
+            },
+            { label: 'إلغاء', kind: 'ghost' }
+          ]
+        });
+      });
+    }
+    $$('.stage-del').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-del');
+        saveDreamPatch({ stages: dreamStages().filter(function (x) { return x.id !== id; }) });
+      });
+    });
+    var letterSave = $('#letterSave');
+    if (letterSave) {
+      letterSave.addEventListener('click', function () {
+        var v = ($('#letterInput') ? $('#letterInput').value : '').trim();
+        if (!v) { toast('اكتب الرسالة الأول'); return; }
+        saveDreamPatch({ letter: v.slice(0, 400), letterAt: Date.now() });
+        toast('اتحفظت رسالتك');
+      });
+    }
+    var letterEdit = $('#letterEdit');
+    if (letterEdit) {
+      letterEdit.addEventListener('click', function () {
+        saveDreamPatch({ letter: '' });
+      });
+    }
+  }
+
+  function renderLetterCard() {
+    var host = $('#letterCard');
+    if (!host) return;
+    host.innerHTML = '';
+    var d = state.dream || {};
+    if (!d.letter) return;
+    if (d.letterHiddenOn === todayKey()) return;
+    var target = state.settings.dayGoalMin;
+    var min = minutesOn(todayKey());
+    var weak = (new Date().getHours() >= 17 && min < target * 0.4) || abandonedToday() > 0;
+    if (!weak) return;
+    var card = document.createElement('div');
+    card.className = 'panel letter-card';
+    card.innerHTML =
+      '<div class="card-head"><h2 class="serif">رسالة من نفسك</h2>' +
+      '<button class="round-btn" id="letterClose" type="button" aria-label="اقفل">×</button></div>' +
+      '<p class="dream-text letter">«' + esc(d.letter) + '»</p>';
+    host.appendChild(card);
+    $('#letterClose', card).addEventListener('click', function () {
+      state.dream.letterHiddenOn = todayKey();
+      save();
+      renderLetterCard();
+    });
+  }
+
+  function abandonedToday() {
+    var key = todayKey();
+    return state.sessions.filter(function (s) {
+      return !s.completed && dayKey(s.endedAt) === key;
+    }).length;
+  }
+
+  function renderWeek() {
+    var host = $('#weekView');
+    if (!host) return;
+    var r = weekReport();
+    var start = weekStartTs(Date.now());
+    var range = dreamDateLabel(start) + ' — ' + dreamDateLabel(start + 6 * DAY_MS);
+    host.innerHTML =
+      '<div class="panel">' +
+      '<div class="card-head"><h2 class="serif">تقرير الأسبوع</h2><span class="section-note">' + esc(range) + '</span></div>' +
+      '<div class="stat-grid">' +
+      statCell('ساعات التركيز', fmtDuration(r.total)) +
+      statCell('أحسن يوم', esc(r.bestLabel) + (r.bestMin ? '<small>' + fmtDuration(r.bestMin) + '</small>' : '')) +
+      statCell('أكتر مشروع', esc(r.topName)) +
+      statCell('من هدف الأسبوع', num(r.pct) + '%') +
+      '</div>' +
+      '<p class="review-advice">' + esc(r.advice) + '</p>' +
+      '</div>';
+    var back = $('#weekBackBtn');
+    if (back) {
+      back.onclick = function () { setScreen('stats'); };
+    }
+  }
+
+  /* --------------------------------------------------- native (APK only) */
+
+  function nativeBridge() {
+    return window.GroveNative || null;
+  }
+
+  function syncNative() {
+    var N = nativeBridge();
+    if (!N) return;
+    var today = todayKey();
+    try {
+      if (N.syncWidget) {
+        N.syncWidget(JSON.stringify({
+          sessions: sessionsOn(today).length,
+          minutes: minutesOn(today),
+          goal: state.settings.dailyGoal,
+          running: !!state.active
+        }));
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (N.setWeeklyReport) N.setWeeklyReport(weekReport().notifyText);
+    } catch (e) { /* ignore */ }
+  }
+
+  function importNativeSessions() {
+    var N = nativeBridge();
+    if (!N || !N.takePendingSessions) return;
+    var raw = null;
+    try { raw = N.takePendingSessions(); } catch (e) { return; }
+    if (!raw) return;
+    var list = null;
+    try { list = JSON.parse(raw); } catch (e) { return; }
+    if (!list || !list.length) return;
+    list.forEach(function (p) {
+      var minutes = isFinite(p.minutes) ? Math.max(1, Math.round(p.minutes)) : 25;
+      var endedAt = isFinite(p.endedAt) ? p.endedAt : Date.now();
+      state.sessions.push({
+        id: uid(),
+        taskId: null,
+        projectId: null,
+        taskName: 'من الودجت',
+        startedAt: endedAt - minutes * 60000,
+        endedAt: endedAt,
+        minutes: minutes,
+        completed: true
+      });
+    });
+    save();
+    toast('اتضافت ' + num(list.length) + ' جلسة من الودجت');
   }
 
   /* ----- focus ----- */
@@ -1612,6 +2173,29 @@
 
     var weekTotal = days.reduce(function (s, d) { return s + d.min; }, 0);
     $('#weekTotal').textContent = weekTotal ? fmtDuration(weekTotal) : 'مفيش';
+
+    var thisMonth = monthMinutes(0);
+    var lastMonth = monthMinutes(-1);
+    var reasons = reasonStats(30);
+    var mp = $('#monthPanel');
+    if (mp) {
+      var diff = thisMonth - lastMonth;
+      var trend = lastMonth === 0
+        ? 'أول شهر ليك هنا.'
+        : (diff >= 0 ? 'أكتر من الشهر اللي فات بـ' + fmtDuration(diff) : 'أقل من الشهر اللي فات بـ' + fmtDuration(-diff));
+      mp.innerHTML = '<div class="panel">' +
+        '<div class="card-head"><h2 class="serif">الشهر</h2><span class="section-note">مقارنة بالشهر اللي فات</span></div>' +
+        '<div class="stat-grid">' +
+        statCell('الشهر ده', fmtDuration(thisMonth)) +
+        statCell('الشهر اللي فات', fmtDuration(lastMonth)) +
+        statCell('السلسلة', num(streak) + '<small>' + (streak === 1 ? 'يوم' : 'أيام') + '</small>') +
+        '</div>' +
+        '<p class="card-note">' + esc(trend) + '</p>' +
+        (reasons.top
+          ? '<p class="card-note">أكتر حاجة بتقطعك: <b>' + esc(reasons.top) + '</b> — ' + num(reasons.count) + ' من ' + num(reasons.total) + ' مرة في آخر ٣٠ يوم.</p>'
+          : '') +
+        '</div>';
+    }
 
     var se = $('#statsEmpty');
     se.innerHTML = '';
@@ -2149,7 +2733,8 @@
       tasks: state.tasks,
       sessions: state.sessions,
       exits: state.exits,
-      active: state.active
+      active: state.active,
+      dream: state.dream
     };
     var text = JSON.stringify(payload, null, 2);
     var name = 'focus-garden-' + dayKey(Date.now()) + '.json';
@@ -2236,6 +2821,9 @@
       toast('المظهر: ' + labels[state.settings.themeMode]);
     });
 
+    var weekBtn = $('#openWeekBtn');
+    if (weekBtn) weekBtn.addEventListener('click', function () { setScreen('week'); });
+
     $('#exportBtn').addEventListener('click', exportData);
     $('#importBtn').addEventListener('click', function () { $('#importFile').click(); });
     $('#importFile').addEventListener('change', function (e) {
@@ -2318,6 +2906,7 @@
   }
 
   function init() {
+    importNativeSessions();
     applyTheme();
     bindChrome();
     bindSessionView();
@@ -2336,6 +2925,11 @@
     updateSub();
     registerSW();
   }
+
+  window.addEventListener('focus', function () {
+    importNativeSessions();
+    renderAll();
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
