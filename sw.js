@@ -1,5 +1,5 @@
 /* جنينة التركيز — service worker (v4, projects + review) */
-const CACHE = 'focus-garden-v4-cache-11';
+const CACHE = 'focus-garden-v4-cache-12';
 const SHELL = [
   './',
   'index.html',

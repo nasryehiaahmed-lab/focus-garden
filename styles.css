@@ -288,6 +288,68 @@ html[data-theme="bloom"][data-mode="light"] {
   --track: rgba(46, 31, 43, 0.10);
 }
 
+/* black — dark (AMOLED) */
+html[data-theme="black"][data-mode="dark"] {
+  --bg-0: #000000;
+  --bg-1: #070707;
+  --chrome: #000000;
+  --blob-1: rgba(255, 255, 255, 0.045);
+  --blob-2: rgba(255, 255, 255, 0.03);
+  --blob-3: rgba(110, 110, 110, 0.14);
+  --ink: #f4f4f4;
+  --ink-2: #b5b5b5;
+  --ink-3: #8a8a8a;
+  --glass: rgba(255, 255, 255, 0.055);
+  --glass-2: rgba(255, 255, 255, 0.09);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-hi: rgba(255, 255, 255, 0.16);
+  --accent: #ededed;
+  --accent-ink: #0b0b0b;
+  --accent-soft: rgba(237, 237, 237, 0.12);
+  --sage: #cfcfcf;
+  --gold: #c9a86f;
+  --danger: #e79080;
+  --danger-soft: rgba(231, 144, 128, 0.14);
+  --leaf-1: #b9d3a8;
+  --leaf-2: #dcecc9;
+  --pot: #f0e9d6;
+  --soil: rgba(0, 0, 0, 0.50);
+  --shadow: rgba(0, 0, 0, 0.65);
+  --nav-bg: rgba(0, 0, 0, 0.92);
+  --track: rgba(255, 255, 255, 0.12);
+}
+
+/* black — light */
+html[data-theme="black"][data-mode="light"] {
+  --bg-0: #e9e9e9;
+  --bg-1: #f8f8f8;
+  --chrome: #d6d6d6;
+  --blob-1: rgba(255, 255, 255, 0.70);
+  --blob-2: rgba(226, 226, 226, 0.75);
+  --blob-3: rgba(150, 150, 150, 0.22);
+  --ink: #141414;
+  --ink-2: #4a4a4a;
+  --ink-3: #6f6f6f;
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-2: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(0, 0, 0, 0.14);
+  --glass-hi: rgba(255, 255, 255, 0.88);
+  --accent: #171717;
+  --accent-ink: #fafafa;
+  --accent-soft: rgba(23, 23, 23, 0.08);
+  --sage: #6f7a6b;
+  --gold: #a98245;
+  --danger: #a8493a;
+  --danger-soft: rgba(168, 73, 58, 0.10);
+  --leaf-1: #4d7c53;
+  --leaf-2: #7fa974;
+  --pot: #fbfaf2;
+  --soil: rgba(20, 20, 20, 0.12);
+  --shadow: rgba(0, 0, 0, 0.16);
+  --nav-bg: rgba(232, 232, 232, 0.92);
+  --track: rgba(0, 0, 0, 0.10);
+}
+
 /* ---------------- base ---------------- */
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

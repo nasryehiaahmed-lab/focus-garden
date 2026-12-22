@@ -131,7 +131,7 @@
       if (isFinite(raw.breakMin)) out.breakMin = clamp(Math.round(raw.breakMin), 1, 30);
       if (typeof raw.autoBreak === 'boolean') out.autoBreak = raw.autoBreak;
       if (typeof raw.sound === 'boolean') out.sound = raw.sound;
-      if (raw.themeName === 'forest' || raw.themeName === 'night' || raw.themeName === 'sand' || raw.themeName === 'bloom') out.themeName = raw.themeName;
+      if (raw.themeName === 'forest' || raw.themeName === 'night' || raw.themeName === 'sand' || raw.themeName === 'bloom' || raw.themeName === 'black') out.themeName = raw.themeName;
       if (raw.themeMode === 'light' || raw.themeMode === 'dark' || raw.themeMode === 'system') out.themeMode = raw.themeMode;
       if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') out.themeMode = raw.theme;
       if (isFinite(raw.dailyGoal)) out.dailyGoal = clamp(Math.round(raw.dailyGoal), 1, 12);
@@ -774,7 +774,8 @@
     { id: 'forest', name: 'غابة', light: '#c2ceb9', dark: '#0d1c14', dot1: '#2c4d34', dot2: '#a7c39c' },
     { id: 'night', name: 'ليل', light: '#bfcbdc', dark: '#081221', dot1: '#24406b', dot2: '#94b2d8' },
     { id: 'sand', name: 'رمل', light: '#d6c7af', dark: '#1a120b', dot1: '#7a5a33', dot2: '#cfae7f' },
-    { id: 'bloom', name: 'زهر', light: '#d5c4cf', dark: '#190f17', dot1: '#5b3350', dot2: '#c99dba' }
+    { id: 'bloom', name: 'زهر', light: '#d5c4cf', dark: '#190f17', dot1: '#5b3350', dot2: '#c99dba' },
+    { id: 'black', name: 'أسود', light: '#d6d6d6', dark: '#000000', dot1: '#262626', dot2: '#ededed' }
   ];
 
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
