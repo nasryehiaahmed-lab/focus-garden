@@ -53,6 +53,7 @@
           </div>
         </div>
         <button class="pick" id="taskPick" type="button"></button>
+        <div class="dream-line" id="dreamLine"></div>
         <div class="actions" id="timerActions"></div>
       </div>
 
@@ -80,6 +81,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         مهمة جديدة
       </button>
+      <div id="dreamAskHost"></div>
       <div class="stack" id="taskList"></div>
     </section>
 
@@ -144,7 +146,7 @@
         <button class="btn btn-ghost btn-block" id="importBtn" type="button">استيراد نسخة</button>
         <button class="btn btn-danger btn-block" id="resetBtn" type="button">مسح كل البيانات</button>
       </div>
-      <p class="footnote">جنينة التركيز · نسخة 4 · بتشتغل من غير نت</p>
+      <p class="footnote">جنينة التركيز · نسخة 5 · بتشتغل من غير نت</p>
     </section>
 
   </main>
@@ -183,6 +185,7 @@
     <span class="session-task" id="sessionTask"></span>
   </div>
   <div class="session-digits serif" id="sessionDigits">25:00</div>
+  <div class="session-dream" id="sessionDream" hidden></div>
   <div class="session-warn" id="sessionWarn" hidden></div>
   <div class="session-actions">
     <button class="btn btn-ghost" id="sessionEnd" type="button">أنهي الجلسة</button>
