@@ -114,7 +114,7 @@
   function defaultState() {
     return {
       version: 5,
-      ui: { screen: 'focus', projectId: null, taskId: null },
+      ui: { screen: 'focus', projectId: null, taskId: null, stagePick: null },
       settings: { sessionMin: 25, breakMin: 5, autoBreak: true, sound: true, dailyGoal: 4, dayGoalMin: 240, themeName: 'forest', themeMode: 'system' },
       projects: [],
       tasks: [],
@@ -331,6 +331,11 @@
     }
     if (raw.ui && typeof raw.ui.projectId === 'string' && known[raw.ui.projectId]) s.ui.projectId = raw.ui.projectId;
     if (raw.ui && typeof raw.ui.taskId === 'string' && byId[raw.ui.taskId]) s.ui.taskId = raw.ui.taskId;
+    if (raw.ui && raw.ui.stagePick && typeof raw.ui.stagePick === 'object') {
+      var spDream = dreamKnown[raw.ui.stagePick.dreamId];
+      var spStage = spDream ? dreamStageById(spDream, raw.ui.stagePick.stageId) : null;
+      if (spStage) s.ui.stagePick = { dreamId: spDream.id, stageId: spStage.id };
+    }
     if (s.ui.screen === 'project' && !s.ui.projectId) s.ui.screen = 'focus';
     return s;
   }
@@ -1609,6 +1614,15 @@
 
   /* what a session started now counts on */
   function sessionAttribution(t) {
+    if (t === undefined) t = pickedTask();
+    var sp = state.ui.stagePick;
+    if (sp && sp.dreamId) {
+      var sd = dreamById(sp.dreamId);
+      if (sd) {
+        var sst = dreamStageById(sd, sp.stageId);
+        return { dreamId: sd.id, stageId: sst ? sst.id : null, dreamAuto: false, stageMode: true };
+      }
+    }
     var d = dreamForTask(t);
     if (d) return { dreamId: d.id, stageId: t.stageId || null, dreamAuto: false };
     var ad = activeDream();
@@ -2070,11 +2084,19 @@
       pick.disabled = true;
     } else {
       var pt = pickedTask();
-      if (!pt) {
+      var sp = state.ui.stagePick;
+      if (!pt && !sp) {
         var firstOpen = state.tasks.filter(function (x) { return !x.done; })[0];
         if (firstOpen) { state.ui.taskId = firstOpen.id; pt = firstOpen; }
       }
-      pick.innerHTML = '<span class="pick-label">' + (pt ? esc(pt.name) : 'اختار مهمة') + '</span><span class="pick-hint">' + (pt ? 'تغيير' : 'ابدأ') + '</span>';
+      if (sp) {
+        var spDream = dreamById(sp.dreamId);
+        var spStage = dreamStageById(spDream, sp.stageId);
+        pick.innerHTML = '<span class="pick-label">' + esc(spStage ? spStage.title : 'مرحلة') + '</span>' +
+          '<span class="pick-hint">' + esc(spDream ? dreamLabel(spDream) : '') + '</span>';
+      } else {
+        pick.innerHTML = '<span class="pick-label">' + (pt ? esc(pt.name) : 'اختار مهمة أو مرحلة') + '</span><span class="pick-hint">' + (pt ? 'تغيير' : 'ابدأ') + '</span>';
+      }
       pick.disabled = false;
     }
 
@@ -2243,14 +2265,45 @@
   }
 
   function openTaskPicker() {
-    var items = state.tasks.filter(function (t) { return !t.done; });
+    var stagePick = state.ui.stagePick;
+    var onDream = state.tasks.filter(function (t) { return !t.done && t.dreamId && dreamById(t.dreamId); });
+    var noDream = state.tasks.filter(function (t) { return !t.done && !t.dreamId; });
     var body = '<div class="pick-list">';
-    body += '<button class="pick-item' + (!state.ui.taskId ? ' on' : '') + '" type="button" data-pick="">من غير مهمة</button>';
-    items.forEach(function (t) {
-      body += '<button class="pick-item' + (state.ui.taskId === t.id ? ' on' : '') + '" type="button" data-pick="' + esc(t.id) + '">' +
-        '<span>' + esc(t.name) + '</span><span class="pick-meta">' + num(sessionsForTask(t.id)) + ' جلسة</span></button>';
+
+    body += '<button class="pick-item' + (!state.ui.taskId && !stagePick ? ' on' : '') + '" type="button" data-pick="none">' +
+      '<span>من غير اختيار</span><span class="pick-meta">' +
+      (activeDream() ? 'حلمك النشط' : 'تركيز حر') + '</span></button>';
+
+    if (onDream.length) {
+      body += '<div class="pick-head">مهام على حلم</div>';
+      onDream.forEach(function (t) {
+        var d = dreamById(t.dreamId);
+        var st = dreamStageById(d, t.stageId);
+        body += '<button class="pick-item' + (state.ui.taskId === t.id ? ' on' : '') + '" type="button" data-pick="' + esc(t.id) + '">' +
+          '<span>' + esc(t.name) + '</span><span class="pick-meta">' + esc(st ? st.title : dreamLabel(d)) + '</span></button>';
+      });
+    }
+    if (noDream.length) {
+      body += '<div class="pick-head">مهام من غير حلم</div>';
+      noDream.forEach(function (t) {
+        body += '<button class="pick-item' + (state.ui.taskId === t.id ? ' on' : '') + '" type="button" data-pick="' + esc(t.id) + '">' +
+          '<span>' + esc(t.name) + '</span><span class="pick-meta">' + num(sessionsForTask(t.id)) + ' جلسة</span></button>';
+      });
+    }
+
+    var stageRows = '';
+    state.dreams.forEach(function (d) {
+      (d.stages || []).forEach(function (st) {
+        var on = stagePick && stagePick.stageId === st.id;
+        stageRows += '<button class="pick-item' + (on ? ' on' : '') + '" type="button" data-stage="' + esc(d.id) + '|' + esc(st.id) + '">' +
+          '<span>' + esc(st.title) + '</span><span class="pick-meta">' + esc(dreamLabel(d)) + '</span></button>';
+      });
     });
-    if (!items.length) body += '<p class="card-note" style="margin:6px 2px 0">مفيش مهام لسه، ضيف مهمة من تبويب المهام.</p>';
+    if (stageRows) body += '<div class="pick-head">مراحل حلمك — جلسة على المرحلة على طول</div>' + stageRows;
+
+    if (!onDream.length && !noDream.length && !stageRows) {
+      body += '<p class="card-note" style="margin:6px 2px 0">مفيش مهام ولا مراحل لسه. ضيف مهمة من تبويب المهام، أو اكتب حلمك ومراحله من تاب «حلمي».</p>';
+    }
     body += '</div>';
 
     openSheet({
@@ -2260,7 +2313,19 @@
       onMount: function (root) {
         $$('.pick-item', root).forEach(function (b) {
           b.addEventListener('click', function () {
-            state.ui.taskId = b.getAttribute('data-pick') || null;
+            var stage = b.getAttribute('data-stage');
+            var pick = b.getAttribute('data-pick');
+            if (stage) {
+              var bits = stage.split('|');
+              state.ui.taskId = null;
+              state.ui.stagePick = { dreamId: bits[0], stageId: bits[1] };
+            } else if (pick === 'none') {
+              state.ui.taskId = null;
+              state.ui.stagePick = null;
+            } else {
+              state.ui.taskId = pick || null;
+              state.ui.stagePick = null;
+            }
             save();
             closeSheet();
             renderFocus();
@@ -2271,11 +2336,8 @@
     });
   }
 
-  /* ----- tasks ----- */
-
   function renderTasks() {
     var list = $('#taskList');
-    renderDreamAsk();
     list.innerHTML = '';
     if (!state.tasks.length) {
       list.appendChild(emptyBlock('list', 'مفيش مهام لسه', 'اكتب أول حاجة عايز تخلصها، وبعدها ابدأ جلسة تركيز عليها.'));
@@ -2320,50 +2382,6 @@
 
   /* one gentle question for the tasks that were there before dreams: which
      dream is this on? never blocks anything */
-  function renderDreamAsk() {
-    var host = $('#dreamAskHost');
-    if (!host) return;
-    host.innerHTML = '';
-    if (!state.dreams.length) return;
-    var asked = {};
-    (state.dreamAsk && state.dreamAsk.done ? state.dreamAsk.done : []).forEach(function (id) { asked[id] = true; });
-    var pending = state.tasks.filter(function (t) { return !t.done && !t.dreamId && !asked[t.id]; });
-    if (!pending.length) return;
-    var next = pending[0];
-    host.innerHTML =
-      '<div class="panel ask-card">' +
-      '<div class="card-head"><h2 class="serif">المهمة دي على أنهي حلم؟</h2>' +
-      '<span class="section-note">' + (pending.length > 1 ? num(pending.length) + ' مهمة' : '') + '</span></div>' +
-      '<p class="card-note">«' + esc(next.name) + '» — اختار الحلم وهنحسب ساعاتها عليه. مش لازم دلوقتي، تقدر تسيبها.' +
-      (pending.length > 1 ? ' وفاضل ' + num(pending.length - 1) + ' مهمة بعدها.' : '') + '</p>' +
-      '<div class="chip-row" id="askChips">' +
-      state.dreams.map(function (d) {
-        return '<button class="chip dream-chip" type="button" data-ask="' + esc(d.id) + '">' + esc(dreamLabel(d)) + '</button>';
-      }).join('') +
-      '</div>' +
-      '<button class="btn btn-ghost btn-sm ask-later" id="askLater" type="button">بعدين</button>' +
-      '</div>';
-    $$('#askChips [data-ask]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        next.dreamId = b.getAttribute('data-ask');
-        next.stageId = null;
-        save();
-        renderAll();
-        toast('اتحددت على حلمك');
-      });
-    });
-    var later = $('#askLater');
-    if (later) {
-      later.addEventListener('click', function () {
-        if (!state.dreamAsk) state.dreamAsk = { done: [] };
-        state.dreamAsk.done.push(next.id);
-        if (state.dreamAsk.done.length > 600) state.dreamAsk.done = state.dreamAsk.done.slice(-600);
-        save();
-        renderTasks();
-      });
-    }
-  }
-
   function dreamLineHtml(t) {
     var d = dreamForTask(t);
     if (!d) return '';
@@ -2748,6 +2766,7 @@
     if (!t) return;
     if (t.done) { toast('المهمة دي متعلمة خلصت'); return; }
     state.ui.taskId = t.id;
+    state.ui.stagePick = null;
     state.ui.projectId = t.projectId || state.ui.projectId;
     save();
     setScreen('focus');
