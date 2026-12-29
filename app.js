@@ -1092,8 +1092,14 @@
     var html = document.documentElement;
     html.setAttribute('data-theme', theme.id);
     html.setAttribute('data-mode', mode);
+    var chrome = mode === 'dark' ? theme.dark : theme.light;
     var meta = $('#metaTheme');
-    if (meta) meta.setAttribute('content', mode === 'dark' ? theme.dark : theme.light);
+    if (meta) meta.setAttribute('content', chrome);
+    /* tell the native shell right away, so the system bars take this colour */
+    try {
+      var nat = window.GroveNative;
+      if (nat && nat.setChromeColor) nat.setChromeColor(chrome);
+    } catch (e) { /* browser: nothing to do */ }
   }
 
   /* ---------------------------------------------------------------- timer */
